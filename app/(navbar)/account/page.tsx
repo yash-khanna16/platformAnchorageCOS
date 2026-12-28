@@ -183,7 +183,7 @@ function Account() {
 
   useEffect(() => {
     if (!room) {
-      router.push("/not-found");
+      router.push("/");
       console.log("room: ", room);
     }
   }, [room]);

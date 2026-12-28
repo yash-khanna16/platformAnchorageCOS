@@ -119,7 +119,7 @@ function Home() {
 
   useEffect(() => {
     if (!room) {
-      router.push("/not-found");
+      router.push("/");
       console.log("room: ", room);
     }
   }, [room, router]);
