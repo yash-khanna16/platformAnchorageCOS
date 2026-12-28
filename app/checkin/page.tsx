@@ -85,7 +85,7 @@ export default function Page() {
   const steps = 3;
   return step < 4 ? (
     <>
-      <div className="font-montserrat text-[#141414]">
+      <div className="font-montserrat text-ink">
         <div className="header font-semibold w-full pb-10 border-b p-4 h-12 text-xl">
           <div className="inline  ">
             {step === 1 || step === 4 ? (

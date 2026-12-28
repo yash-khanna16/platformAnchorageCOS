@@ -374,7 +374,7 @@ export default function UploadDocument({ step, setStep, room, setSelectedBooking
             <Info className="mr-1" />
             {message}
           </div>
-          <div onClick={() => setAlert(false)} className="cursor-pointer hover:bg-[#f3eded]">
+          <div onClick={() => setAlert(false)} className="cursor-pointer hover:bg-close-hover">
             <Close className="ml-1" />
           </div>
         </div>

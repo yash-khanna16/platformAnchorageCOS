@@ -50,9 +50,12 @@ export const own = {
     shell: ["#f5f6fb", page], // behind cards: cart, order, my stay
     notice: ["#fff7e6", "#2a2110"], // sold out, buffet hours
     paper: ["#ffffff", "#ffffff"], // stays white: behind a QR code, the knob of a switch
+    "close-hover": ["#f3eded", "#2a323e"],
   },
   textColor: {
     nav: ["#5f6368", "#98a4b0"],
+    ink: ["#141414", ink],
+    "star-off": ["#dbdbdb", "#5c6673"],
   },
   borderColor: {
     offer: ["#f5b5b5", "#6b3338"],

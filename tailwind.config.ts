@@ -65,7 +65,7 @@ const config: Config = {
       textColor,
       fill: textColor,
       stroke: textColor,
-      outlineColor: textColor,
+      outlineColor: { slate: { 300: borderColor.slate[300], 800: textColor.slate[800] } },
       borderColor: { ...borderColor, DEFAULT: borderColor.gray[200] },
     },
   },

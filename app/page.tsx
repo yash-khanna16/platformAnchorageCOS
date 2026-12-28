@@ -10,7 +10,7 @@ export default function Home() {
   const router = useRouter();
 
   return (
-    <div className="font-montserrat text-[#141414]">
+    <div className="font-montserrat text-ink">
       <div className="border-b p-4">
         <Image alt="Anchorage" src={Logo} height={36} width={36} />
       </div>

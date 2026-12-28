@@ -64,7 +64,7 @@ export default function EnterRoomNo({
         <Info />
         {message}
       </div>
-      <div onClick={() => setAlert(false)} className="cursor-pointer hover:bg-[#f3eded]">
+      <div onClick={() => setAlert(false)} className="cursor-pointer hover:bg-close-hover">
         <Close />
       </div>
     </div>
