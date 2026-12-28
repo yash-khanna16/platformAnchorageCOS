@@ -1,4 +1,4 @@
-import { Add, ArrowForward, Cancel, CancelRounded, Close, CurrencyRupee, Remove, ShoppingCart } from "@mui/icons-material";
+import { Add, ArrowForward, Cancel, Close, Info, Remove } from "@mui/icons-material";
 import Image from "next/image";
 import Logo from "../../assets/favicon.png";
 import React, { useEffect, useState } from "react";
@@ -7,8 +7,7 @@ import LoginPage from "../../components/Login";
 import { getAuthCustomer } from "@/app/actions/cookie";
 import { placeOrder } from "@/app/actions/api";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Modal, ModalClose, ModalDialog, DialogContent } from "@mui/joy";
-import { CheckCircle } from "@mui/icons-material";
+import { Modal, ModalClose, ModalDialog, DialogContent, Snackbar } from "@mui/joy";
 import { useEssentialsCart } from "@/lib/EssentialsCartContext";
 import { sendGAEvent } from '@next/third-parties/google'
 import Lottie from "lottie-react";
@@ -21,6 +20,7 @@ type DataType = {
   item_id: string;
   name: string;
   price: number;
+  final_price: number;
   time_to_prepare: number;
   type: string;
 };
@@ -48,52 +48,63 @@ const Cart: React.FC<CartPropsType> = ({ cartOpen, setCartOpen, expandedId, togg
   const [timeToPrepare, setTimeToPrepare] = useState(0);
   const [notAvailable, setNotAvailable] = useState<{item_id: string, name: string, available: boolean}[]>([])
   const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [alert, setAlert] = useState(false);
+  const [message, setMessage] = useState("");
   const searchParams = useSearchParams();
   const { cartEssentials, setCartEssentials } = useEssentialsCart();
   const router = useRouter();
   const handlePlaceOrder = async () => {
-    
-    const auth = await getAuthCustomer();
-    if (auth) {
-      try {
-        const room = searchParams.get("room");
-        const items = cartEssentials.map((item: CartType) => {
-          return { item_id: item.item_id, qty: item.quantity };
-        });
-        const dataSend = {
-          order_id: "",
-          booking_id: auth.booking_id as string,
-          room: room,
-          remarks: noteContentConfirm,
-          time_to_prepare: timeToPrepare,
-          created_at: "",
-          status: "Placed",
-          items: items,
-          coupon_id: null,
-          delay: 0,
-          email: auth.email as string
-        };
-        sendGAEvent('event', 'placedOrder', { value: dataSend })
-        console.log(dataSend);
-        const result = await placeOrder(dataSend);
-        console.log(result);
-        if (result.status === 200) {
-          let time_to_prepare = 0;
-          result.data.details.items.forEach((element: any) => {
-            time_to_prepare = time_to_prepare > element.time_to_prepare ? time_to_prepare : element.time_to_prepare;
-          });
-          setTimeToPrepare(time_to_prepare);
-          setConfirmModal(true);
-        } else if (result.status === 401) {
-          console.log("Can't place order, following items not available: ", result.data.notAvailable);
-          setNotAvailable(result.data.notAvailable);
-          setErrorModal(true);
-        }
-      } catch (error) {
-        console.log("Something went wrong,", error);
+    setLoading(true);
+    try {
+      const auth = await getAuthCustomer();
+      if (!auth) {
+        setPlaceOrderModal(true);
+        return;
       }
-    } else {
-      setPlaceOrderModal(true);
+      const room = searchParams.get("room");
+      const items = cartEssentials.map((item: CartType) => {
+        return { item_id: item.item_id, qty: item.quantity };
+      });
+      const dataSend = {
+        order_id: "",
+        booking_id: auth.booking_id as string,
+        room: room,
+        remarks: noteContentConfirm,
+        time_to_prepare: timeToPrepare,
+        created_at: "",
+        status: "Placed",
+        items: items,
+        coupon_id: null,
+        delay: 0,
+        email: auth.guest_email as string
+      };
+      const result = await placeOrder(dataSend);
+      if (result.status === 200) {
+        sendGAEvent("event", "placedOrder", { value: total, currency: "INR", items: items.length });
+        let time_to_prepare = 0;
+        result.data.details.items.forEach((element: any) => {
+          time_to_prepare = time_to_prepare > element.time_to_prepare ? time_to_prepare : element.time_to_prepare;
+        });
+        setTimeToPrepare(time_to_prepare);
+        setConfirmModal(true);
+      } else if (result.data.notAvailable) {
+        setNotAvailable(result.data.notAvailable);
+        setErrorModal(true);
+      } else {
+        setAlert(true);
+        setMessage(
+          result.data.booking_expired
+            ? "This booking is not active right now. Please contact the front desk."
+            : "Something went wrong"
+        );
+      }
+    } catch (error) {
+      console.log("Something went wrong,", error);
+      setAlert(true);
+      setMessage("Something went wrong");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -128,7 +139,7 @@ const Cart: React.FC<CartPropsType> = ({ cartOpen, setCartOpen, expandedId, togg
     setPlaceOrderError(false);
     let totalAmount = 0;
     cartEssentials.forEach((element) => {
-      totalAmount += element.price * element.quantity;
+      totalAmount += element.final_price * element.quantity;
     });
     if (cartEssentials.length === 0) setCartOpen(false);
     setTotal(totalAmount);
@@ -160,7 +171,7 @@ const Cart: React.FC<CartPropsType> = ({ cartOpen, setCartOpen, expandedId, togg
             <div className="flex text-base justify-between">
               <div>
                 <div className="text-lg">{item.name}</div>
-                <div className="text-xs">₹ {item.price}</div>
+                <div className="text-xs">₹ {item.final_price}</div>
               </div>
 
               <div className="relative border-red-500 border w-20 h-8 text-red-500 rounded-lg bg-red-50 flex items-center justify-center">
@@ -192,7 +203,7 @@ const Cart: React.FC<CartPropsType> = ({ cartOpen, setCartOpen, expandedId, togg
                 </div>
               )}
               <div className="flex justify-end w-24 text-sm ml-2">
-                <span>₹ {item.price * item.quantity}</span>
+                <span>₹ {item.final_price * item.quantity}</span>
               </div>
             </div>
           </div>
@@ -219,7 +230,8 @@ const Cart: React.FC<CartPropsType> = ({ cartOpen, setCartOpen, expandedId, togg
             <div className="p-2 mx-3 text-center text-red-600 text-sm">At least add 1 item to place an order</div>
           )}
           <button
-            className="p-3 border text-xl font-medium text-white border-red-600 w-full bg-red-500 rounded-full"
+            disabled={loading}
+            className="p-3 border disabled:bg-opacity-90 text-xl font-medium text-white border-red-600 w-full bg-red-500 rounded-full"
             onClick={() => {
               if (cartEssentials.length > 0) {
                 handlePlaceOrder();
@@ -366,6 +378,23 @@ const Cart: React.FC<CartPropsType> = ({ cartOpen, setCartOpen, expandedId, togg
           </DialogContent>
         </ModalDialog>
       </Modal>
+      <Snackbar
+        open={alert}
+        autoHideDuration={5000}
+        onClose={() => {
+          setAlert(false);
+        }}
+      >
+        <div className="flex justify-between w-full">
+          <div>
+            <Info className="mr-1" />
+            {message}
+          </div>
+          <div onClick={() => setAlert(false)} className="cursor-pointer hover:bg-[#f3eded]">
+            <Close />
+          </div>
+        </div>
+      </Snackbar>
     </div>
   );
 };

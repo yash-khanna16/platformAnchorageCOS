@@ -18,6 +18,7 @@ type MenuItem = {
   item_id: string;
   name: string;
   price: number;
+  final_price: number; // with GST: what the guest pays
   time_to_prepare: number;
   type: string;
 };
@@ -132,7 +133,7 @@ function Essentials() {
                 <div className="flex justify-between items-center">
                   <div className="my-2">
                     <span className="text-xl mt-1 ml-1 font-medium">{item.name}</span>
-                    <div className="text-sm my-2">₹ {item.price}</div>
+                    <div className="text-sm my-2">₹ {item.final_price}</div>
                     <div className="mt-3">
                       {expandedId === item.item_id ? (
                         <div className="text-sm leading-5">

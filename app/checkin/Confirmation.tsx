@@ -9,7 +9,6 @@ import { sendGAEvent } from "@next/third-parties/google";
 
 export default function Confirmation({ selectedBooking }: { selectedBooking: BookingDataType }) {
   const router = useRouter();
-  const restrictedCompanies = ["PERSONAL","MMT BOOKING","MMT"]
   return (
     <div className=" font-montserrat w-screen h-screen bg-white rounded-2xl mx-auto px-8  space-y-8">
       {/* Success Header */}
@@ -29,7 +28,7 @@ export default function Confirmation({ selectedBooking }: { selectedBooking: Boo
 
       {/* Coupon Section */}
       <div className="bg-gradient-to-r from-red-50 to-orange-50 rounded-xl p-6 space-y-3">
-        <p className="text-slate-500 font-medium text-center">Get a free lemonade on orders over ₹200 with the code below!</p>
+        <p className="text-slate-500 font-medium text-center">Get a free chai on orders over ₹200 with the code below!</p>
         <div className="bg-white rounded-lg p-3 text-center shadow-sm">
           <span className="text-2xl font-bold tracking-wider text-red-600">CHECKIN200</span>
         </div>
@@ -41,17 +40,6 @@ export default function Confirmation({ selectedBooking }: { selectedBooking: Boo
           className="w-full bg-red-600 hover:bg-red-700 text-sm text-white font-semibold py-3 px-6 rounded-lg flex items-center justify-center"
         >
           Tap here to claim your coupon
-          <ArrowForward className="text-xl" />
-        </button>
-        {!restrictedCompanies.includes(selectedBooking.company)}
-        <button
-          onClick={() => {
-            sendGAEvent("event", "claim-checkin-coupon");
-            router.push(`/home?room=${selectedBooking.room}`);
-          }}
-          className="w-full text-red-600 hover:bg-red-700 text-sm bg-red-50 border border-red-600 font-semibold py-3 px-6 rounded-lg flex items-center justify-center"
-        >
-          Kindly book your complementary meals.
           <ArrowForward className="text-xl" />
         </button>
       </div>

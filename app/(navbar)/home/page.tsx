@@ -18,13 +18,13 @@ import SwipeableDrawer from "@mui/material/SwipeableDrawer";
 import {
   fetchAllItems,
   fetchFeedbackCOS,
-  fetchGuestData,
   fetchOrdersByBookingId,
   insertFeedbackCOS,
 } from "../../actions/api";
 import Cart from "./Cart";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCart } from "@/lib/CartContext";
+import { isIncludedMeal } from "@/lib/menu";
 import { DialogContent, DialogTitle, Modal, ModalClose, ModalDialog, Snackbar } from "@mui/joy";
 import { starSmall, starUnfilledSmall } from "@/app/assets/icons";
 import { getAuthCustomer } from "@/app/actions/cookie";
@@ -43,21 +43,13 @@ type MenuItem = {
   item_id: string;
   name: string;
   price: number;
+  final_price: number;
   time_to_prepare: number;
   type: string;
   category_id: string;
   sequence: number;
   bestSeller: boolean;
   isMealAvailable: boolean | undefined;
-};
-type guestDataType = {
-  email: string;
-  name: string;
-  phone: string;
-  company: string;
-  vessel: string;
-  rank: string;
-  id: string;
 };
 
 export type CartType = MenuItem & { quantity: number };
@@ -82,9 +74,7 @@ function Home() {
   const [filterOn, setFilterOn] = useState(false);
   const [filteredItems, setFilteredItems] = useState<MenuItem[]>([]);
   const [filterButtonOn, setFilterButtonOn] = useState(false);
-  const [openMealsModal, setOpenMealsModal] = useState(false);
   const [categories, setCategories] = useState<string[]>([]);
-  const [showMeals, setShowMeals] = useState(true);
 
   const params = useSearchParams();
   const room = params.get("room");
@@ -121,11 +111,6 @@ function Home() {
             if (shouldShowModal) setFeedback(true);
           }
         }
-        const guestData: guestDataType = await fetchGuestData(auth.guest_email);
-        // console.log("guestData: ", guestData.company.toLowerCase())
-        if (guestData.company.toLowerCase() === "mmt booking" || guestData.company.toLowerCase() === "mmt" || guestData.company.toLowerCase() === "personal") {
-          setShowMeals(false);
-        }
       }
     };
 
@@ -145,7 +130,7 @@ function Home() {
         const auth = (await getAuthCustomer()) as BookingInfoType;
         const fetchedItems: MenuItem[] = await fetchAllItems(auth?.booking_id || "");
         console.log("items: ", fetchedItems);
-        const availableItems = fetchedItems.filter((item) => item.available);
+        const availableItems = fetchedItems.filter((item) => item.available && !isIncludedMeal(item));
         const itemsByCategory = availableItems.reduce<Record<string, MenuItem[]>>((acc, item) => {
           if (item.category && item.category !== "essentials") {
             if (!acc[item.category]) {
@@ -200,59 +185,9 @@ function Home() {
 
   const handleAddItem = (item: MenuItem) => {
     setCart((prevSelected) => {
-      const MEAL_IDS: Record<"BREAKFAST" | "LUNCH" | "DINNER", { veg: string; nonVeg: string }> = {
-        BREAKFAST: {
-          veg: process.env.NEXT_PUBLIC_BREAKFAST_VEG_ID || "",
-          nonVeg: process.env.NEXT_PUBLIC_BREAKFAST_NON_VEG_ID || "",
-        },
-        LUNCH: {
-          veg: process.env.NEXT_PUBLIC_LUNCH_VEG_ID || "",
-          nonVeg: process.env.NEXT_PUBLIC_LUNCH_NON_VEG_ID || "",
-        },
-        DINNER: {
-          veg: process.env.NEXT_PUBLIC_DINNER_VEG_ID || "",
-          nonVeg: process.env.NEXT_PUBLIC_DINNER_NON_VEG_ID || "",
-        },
-      };
-  
-      // Determine if the item belongs to a meal category
-      const mealCategory = Object.keys(MEAL_IDS).find((category) => {
-        const meal = MEAL_IDS[category as keyof typeof MEAL_IDS];
-        return meal.veg === item.item_id || meal.nonVeg === item.item_id;
-      }) as keyof typeof MEAL_IDS | undefined;
-  
-      if (mealCategory) {
-        const meal = MEAL_IDS[mealCategory];
-  
-        // Check if there is already an item from the same meal category in the cart
-        const existingMeal = prevSelected.find((cartItem) => {
-          return (Object.keys(MEAL_IDS).find((category) => {
-            const meal = MEAL_IDS[category as keyof typeof MEAL_IDS];
-            return meal.veg === cartItem.item_id || meal.nonVeg === cartItem.item_id;
-          }) as keyof typeof MEAL_IDS | undefined);
-        });
-  
-        if (existingMeal) {
-          setAlert(true);
-          setMessage(`You can only add one item from this category.`);
-          return prevSelected; // Do not modify the cart
-        } else {
-          // Add the new meal item to the cart, replacing any existing meal item
-          setOpenMealsModal(true);
-          return [
-            ...prevSelected.filter(
-              (cartItem) =>
-                !Object.values(MEAL_IDS[mealCategory]).includes(cartItem.item_id) // Remove all items from the same meal category
-            ),
-            { ...item, qty: 1 }, // Add the new item with qty = 1
-          ];
-        }
-      }
-  
-      // For non-meal items, handle as usual
       const existingItem = prevSelected.find((cartItem) => cartItem.item_id === item.item_id);
       if (existingItem) {
-        // If the item already exists and is not a meal, increase the quantity
+        // If the item already exists, increase the quantity
         return prevSelected.map((cartItem) =>
           cartItem.item_id === item.item_id ? { ...cartItem, qty: cartItem.qty + 1 } : cartItem
         );
@@ -288,13 +223,10 @@ function Home() {
     if (filterData === "Best") {
       filtered = itemsArray.filter((element: MenuItem) => element.bestSeller);
     } else if (filterData === "Up") {
-      filtered = [...itemsArray].sort((a: MenuItem, b: MenuItem) => a.price - b.price);
+      filtered = [...itemsArray].sort((a: MenuItem, b: MenuItem) => a.final_price - b.final_price);
     } else {
-      filtered = [...itemsArray].sort((a: MenuItem, b: MenuItem) => b.price - a.price);
+      filtered = [...itemsArray].sort((a: MenuItem, b: MenuItem) => b.final_price - a.final_price);
     }
-
-    // Remove complementary meals
-    filtered = filtered.filter((item: MenuItem) => item.category !== "complementary meals");
 
     console.log(filtered);
     setFilteredItems(filtered);
@@ -356,9 +288,6 @@ function Home() {
                 setCartOpen(!cartOpen);
               }}
             />
-            <div className="text-orange-500 border p-1 rounded-2xl px-3 font-semibold text-sm  bg-orange-50 border-orange-500">
-              BETA
-            </div>
           </div>
           <div className="m-2 text-sm justify-center  items-center flex">
             <div className="font-semibold text-green-500">Veg Only</div>
@@ -447,11 +376,6 @@ function Home() {
               ) : (
                 <div className="text-sm flex space-x-3 overflow-scroll hide-scrollbar font-medium px-2 text-gray-600">
                   {categories.map((element, index) => {
-                    // Check if the element is "complementary meals" and whether to show it
-                    if (element === "complementary meals" && !showMeals) {
-                      return null; // Don't render if showMeals is false
-                    }
-
                     return (
                       <span
                         key={index}
@@ -629,7 +553,7 @@ function Home() {
 
                         <span className="text-xl  ml-1 font-medium">{item.name}</span>
                       </div>
-                      <div className="text-sm my-2">₹ {item.price}</div>
+                      <div className="text-sm my-2">₹ {item.final_price}</div>
                       <div className="mt-3">
                         {expandedId === item.item_id ? (
                           <div className="text-sm leading-5">
@@ -697,108 +621,6 @@ function Home() {
       ) : (
         <div className="">
           {categories.map((key, index) => {
-            if (key === "complementary meals") {
-              return showMeals ? (
-                <div key={index} id={key} className="px-3">
-                  <div className="my-2 text-2xl font-semibold mx-2 capitalize">{key}</div>
-                  {items[key]
-                    .filter((item) => (vegOnly ? item.type === "veg" : true))
-                    .map((item) => {
-                      const selectedItem = cart.find(
-                        (cartItem) => cartItem.item_id === item.item_id
-                      );
-                      return (
-                        <div
-                          key={item.item_id}
-                          className="p-2 border-b border-gray-300 border-dashed"
-                        >
-                          <div className="flex justify-between items-center">
-                            <div className="my-2">
-                              {item.bestSeller && (
-                                <span className="border-red-500 p-1 px-2 border my-2 bg-yellow-50 text-sm font-medium rounded-2xl text-red-600">
-                                  <AutoAwesomeIcon
-                                    className="inline relative -top-0.5"
-                                    style={{ height: "15px", width: "15px" }}
-                                  />
-                                  <span className="ml-1">Bestseller</span>
-                                </span>
-                              )}
-                              <div className="flex items-center mt-1">
-                                <Image
-                                  src={item.type === "veg" ? Veg : Nonveg}
-                                  alt={item.type}
-                                  className="inline relative"
-                                  height={15}
-                                  width={15}
-                                />
-                                <span className="text-xl ml-1 font-medium">{item.name}</span>
-                              </div>
-                              <div className="text-sm my-2">₹ {item.price}</div>
-                              <div className="mt-3">
-                                {expandedId === item.item_id ? (
-                                  <div className="text-sm leading-5">
-                                    {item.description}{" "}
-                                    <button
-                                      className="font-medium text-red-500 text-xs"
-                                      onClick={() => toggleExpand(item.item_id)}
-                                    >
-                                      show less
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <div className="text-sm leading-5">
-                                    {item.description.split(" ").slice(0, 15).join(" ")}
-                                    {item.description.split(" ").length > 10 && "..." && (
-                                      <button
-                                        className="font-medium text-red-500 text-xs"
-                                        onClick={() => toggleExpand(item.item_id)}
-                                      >
-                                        read more
-                                      </button>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                            <div className="font-medium ml-3 mt-1">
-                              {selectedItem ? (
-                                <div className="relative border-red-500 border w-24 py-2 px-8 text-red-500 rounded-lg bg-red-50 flex items-center justify-center">
-                                  <button
-                                    onClick={() => handleRemoveItem(item)}
-                                    className="absolute top-2 left-1"
-                                  >
-                                    <Remove fontSize="small" />
-                                  </button>
-                                  {selectedItem.qty}
-                                  <button
-                                    onClick={() => {
-                                      handleAddItem(item);
-                                    }}
-                                    className="absolute top-2 right-1"
-                                  >
-                                    <Add fontSize="small" />
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  onClick={() => {
-                                    handleAddItem(item);
-                                  }}
-                                  className="relative border-red-500 border w-24 py-2 px-5 text-red-500 rounded-lg bg-red-50"
-                                >
-                                  ADD
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                </div>
-              ) : null;
-            }
-
-            // Render other categories
             return (
               <div key={index} id={key} className="px-3">
                 <div className="my-2 text-2xl font-semibold mx-2 capitalize">{key}</div>
@@ -832,7 +654,7 @@ function Home() {
                               />
                               <span className="text-xl ml-1 font-medium">{item.name}</span>
                             </div>
-                            <div className="text-sm my-2">₹ {item.price}</div>
+                            <div className="text-sm my-2">₹ {item.final_price}</div>
                             <div className="mt-3">
                               {expandedId === item.item_id ? (
                                 <div className="text-sm leading-5">
@@ -1021,117 +843,6 @@ function Home() {
           </DialogContent>
         </ModalDialog>
       </Modal>
-      <SwipeableDrawer
-        sx={{
-          "& .MuiDrawer-paper": {
-            borderTopLeftRadius: "20px",
-            borderTopRightRadius: "20px",
-          },
-        }}
-        PaperProps={{
-          sx: {
-            borderTopLeftRadius: "20px",
-            borderTopRightRadius: "20px",
-          },
-        }}
-        anchor={"bottom"}
-        open={openMealsModal}
-        onClose={() => {
-          setOpenMealsModal(false);
-        }}
-        onOpen={() => {
-          setOpenMealsModal(true);
-        }}
-      >
-        <div className=" font-montserrat p-3">
-          <div className="flex mt-2 justify-between">
-            <div className="text-2xl font-bold text-gray-700">Add-On</div>
-            <button
-              onClick={() => {
-                setOpenMealsModal(false);
-              }}
-            >
-              <Close />
-            </button>
-          </div>
-          <DialogContent className="h-fit">
-            <div className="font-montserrat mb-4 text-sm text-gray-600 font-medium">
-              Add Items with your meal
-            </div>
-            <div className=" max-h-[60vh] overflow-scroll">
-              {Object.values(items)
-                .flat()
-                .filter(
-                  (item: MenuItem) => item.bestSeller && item.category !== "complementary meals"
-                )
-                .map((item: MenuItem) => {
-                  const selectedItem = cart.find((cartItem) => cartItem.item_id === item.item_id);
-                  return (
-                    <div
-                      key={item.item_id}
-                      className="text-xs my-2  rounded-md border flex flex-col justify-between p-2"
-                    >
-                      <div>
-                        <div className="font-semibold text-base">
-                          <Image
-                            src={item.type === "veg" ? Veg : Nonveg}
-                            alt={item.type}
-                            className="inline relative mr-1 -top-0.5"
-                            height={15}
-                            width={15}
-                          />
-                          <span className="font-montserrat">{item.name}</span>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between ">
-                        <div className="text-sm">₹ {item.price}</div>
-                        {selectedItem ? (
-                          <div className="relative border-red-500 border w-20 py-2 text-[17px] px-2 text-red-500 rounded-lg bg-red-50 flex items-center justify-center">
-                            <button
-                              onClick={() => handleRemoveItem(item)}
-                              className="absolute top-2 left-1"
-                            >
-                              <Remove fontSize="small" />
-                            </button>
-                            {selectedItem.qty}
-                            <button
-                              onClick={() => {
-                                handleAddItem(item);
-                              }}
-                              className="absolute top-2 right-1"
-                            >
-                              <Add fontSize="small" />
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => {
-                              handleAddItem(item);
-                            }}
-                            className="relative border-red-500 border w-20  py-2 px-2 text-red-500 rounded-lg bg-red-50"
-                          >
-                            ADD
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-            </div>
-            <div className="mt-4">
-              <button
-                onClick={() => {
-                  setOpenMealsModal(false);
-                }}
-                className=" border font-montserrat text-white text-xl py-3 font-medium bg-red-500 rounded-2xl w-full p-2"
-              >
-                Add Item
-              </button>
-            </div>
-          </DialogContent>
-        </div>
-      </SwipeableDrawer>
-
       <Snackbar
         open={alert}
         autoHideDuration={5000}

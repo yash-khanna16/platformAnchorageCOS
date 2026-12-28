@@ -67,7 +67,7 @@ function CouponSelector({
         } else {
           // console.log("validated coupon: ", res);
           setSuccessModal(true);
-          setDiscount(res.data.discount);
+          setDiscount(res.data.saving);
           setFreeItems(res.data.freeItems);
           setCouponDialog(false);
           setValidatedCoupon(code);

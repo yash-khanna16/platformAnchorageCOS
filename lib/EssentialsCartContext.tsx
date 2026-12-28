@@ -9,6 +9,7 @@ export type CartType = {
   item_id: string;
   name: string;
   price: number;
+  final_price: number; // with GST: what the guest pays
   time_to_prepare: number;
   type: string;
   quantity: number;

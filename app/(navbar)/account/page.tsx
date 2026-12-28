@@ -3,7 +3,7 @@ import React, { useEffect, useState, useRef } from "react";
 import { getAuthCustomer } from "@/app/actions/cookie";
 import { SwipeableDrawer } from "@mui/material";
 import LoginPage from "../../components/Login";
-import { fetchBookingData, fetchFeedbackCOS, fetchOrdersByBookingId, insertFeedbackCOS, updateFeedback } from "@/app/actions/api";
+import { fetchAllItems, fetchBookingData, fetchFeedbackCOS, fetchOrdersByBookingId, insertFeedbackCOS, updateFeedback } from "@/app/actions/api";
 import Image from "next/image";
 import Logo from "../../assets/favicon.png";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -12,7 +12,8 @@ import veg from "@/app/assets/veg.png";
 import nonveg from "@/app/assets/nonveg.png";
 import { ArrowBackIosNew, Check, CheckCircle, Close, Info, Star } from "@mui/icons-material";
 import { Textarea } from "@headlessui/react";
-import { useCart } from "@/lib/CartContext";
+import { CartType, useCart } from "@/lib/CartContext";
+import { isIncludedMeal } from "@/lib/menu";
 import { useEssentialsCart } from "@/lib/EssentialsCartContext";
 import { star, starSmall, starUnfilled, starUnfilledSmall } from "@/app/assets/icons";
 import { BookingInfoType } from "../timeline/page";
@@ -33,19 +34,122 @@ type OrderType = {
   feedback: string | null;
   rating: number;
   discount: number;
-  platformFee?: number;
-  gst?: number;
-  platformFeeGst?: number;
+  platformFee: number;
+  gst: number;
+  platformFeeGst: number;
   items: {
     itemDescription: string;
     itemId: string;
     itemName: string;
     itemQty: number;
     itemPrice: number;
+    itemFinalPrice: number;
     itemType: string;
     itemCategory: string;
   }[];
 };
+
+type MenuItem = Omit<CartType[number], "qty">;
+
+const formatDate = (timestampString: string) => {
+  const timestamp = parseInt(timestampString, 10);
+  const date = new Date(timestamp);
+  if (isNaN(date.getTime())) {
+    return "Invalid Date";
+  }
+  return date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+};
+
+// The items at the same final prices as the menu and the cart, and the total that was charged.
+function OrderBill({ order }: { order: OrderType }) {
+  const sum = (price: (item: OrderType["items"][number]) => number) =>
+    order.items.reduce((total, item) => total + Number(price(item)) * item.itemQty, 0);
+  const subtotal = sum((item) => item.itemFinalPrice);
+  // Older orders can still carry a platform fee.
+  const platformFee = order.platformFee + order.platformFeeGst;
+  const total = sum((item) => item.itemPrice) - order.discount + order.gst + platformFee;
+  const discount = order.discount > 0 ? subtotal + platformFee - total : 0;
+
+  return (
+    <div className="mt-2">
+      {order.items.map((item) => (
+        <div key={item.itemId} className="text-sm flex justify-between font-medium py-1 text-slate-600 ">
+          <div className="flex">
+            <div className="flex space-x-2 items-center">
+              <div>
+                <Image alt={item.itemType} width={15} height={15} src={item.itemType === "veg" ? veg.src : nonveg.src} />
+              </div>
+              <div className=""> {item.itemName}</div>
+            </div>
+            <span className="mx-1 text-gray-800"> x {item.itemQty}</span>
+          </div>
+          <div className="">₹ {item.itemFinalPrice * item.itemQty}</div>
+        </div>
+      ))}
+      <div className="text-sm my-3 space-y-1 font-medium text-slate-500">
+        {subtotal !== total && (
+          <div className="flex justify-between">
+            SubTotal
+            <span className=" ">₹{subtotal}</span>
+          </div>
+        )}
+        {discount > 0 && (
+          <div className="flex justify-between">
+            Discount
+            <span className=" ">- ₹{discount}</span>
+          </div>
+        )}
+        {platformFee > 0 && (
+          <div className="flex justify-between">
+            Platform Fee
+            <span className=" ">₹{total + discount - subtotal}</span>
+          </div>
+        )}
+        <div className="flex justify-between">
+          GST (5%)
+          <span className=" ">Included</span>
+        </div>
+        <div className="flex justify-between text-red-600">
+          Total
+          <span className=" ">₹{total}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function OrderCard({ order, onReorder, onRate }: { order: OrderType; onReorder: () => void; onRate: () => void }) {
+  return (
+    <div className="border-b-2 border-dashed  border-gray-300 pb-5 p-3 mb-2 rounded-lg">
+      <div className="space-y-2 flex mb-3 font-light justify-between">
+        <div className="text-xs">
+          <span className="">{formatDate(order.orderedOn)}</span>
+        </div>
+        <div className="text-xs">
+          <div className="flex font-normal space-x-2  items-center">
+            <div> {order.orderStatus} </div>
+            <CheckCircle className="text-green-500 text-[16px]" />
+          </div>
+        </div>
+      </div>
+      <OrderBill order={order} />
+      <div className="flex w-full mt-4 space-x-3 ">
+        <button onClick={onReorder} className="w-full bg-red-500 text-white py-2 rounded-xl ">
+          Reorder
+        </button>
+        {order.rating === -1 && (
+          <button onClick={onRate} className="w-full border-red-500 border text-red-500 bg-white py-2 rounded-xl ">
+            Rate order
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function Account() {
   const [placeOrderModal, setPlaceOrderModal] = useState(false);
@@ -73,8 +177,6 @@ function Account() {
   const [feedback, setFeedback] = useState(false);
   const [ratingStay, setRatingStay] = useState(0);
   const [commentStay, setCommentStay] = useState("");
-  const PLATFORM_FEE_FALLBACK = 15;
-  const GST_RATE = 0.05;
   const router = useRouter();
   const categories: string[] = ["Food", "Essentials"];
   const [selected, setSelected] = useState("Food");
@@ -90,42 +192,42 @@ function Account() {
     return new Promise((resolve) => setTimeout(resolve, ms));
   };
 
-  const handleReorder = (order: OrderType) => {
-    const itemsToAdd = order.items.map((item) => ({
-      available: true,
-      category: "",
-      description: item.itemDescription,
-      item_id: item.itemId,
-      name: item.itemName,
-      price: item.itemPrice,
-      time_to_prepare: 0,
-      type: item.itemType,
-      qty: item.itemQty,
-    }));
-    console.log("items to add: ", itemsToAdd);
-
-    setCart((prevCart) => [...itemsToAdd]);
-
-    router.push(`/home?room=${room}`);
+  // Uses today's menu, so prices are current and anything sold out is left behind.
+  const handleReorder = async (order: OrderType) => {
+    try {
+      const menu: MenuItem[] = await fetchAllItems("");
+      const available = order.items.flatMap((ordered) => {
+        const item = menu.find((menuItem) => menuItem.item_id === ordered.itemId);
+        return item?.available && !isIncludedMeal(item) ? [{ item, qty: ordered.itemQty }] : [];
+      });
+      if (available.length === 0) {
+        setAlert(true);
+        setMessage("These items are not available now");
+      } else if (order.items[0].itemCategory === "essentials") {
+        setCartEssentials(available.map(({ item, qty }) => ({ ...item, quantity: qty })));
+        router.push(`/essentials?room=${room}`);
+      } else {
+        setCart(available.map(({ item, qty }) => ({ ...item, qty })));
+        router.push(`/home?room=${room}`);
+      }
+    } catch (error) {
+      setAlert(true);
+      setMessage("Something went wrong");
+    }
   };
-  const handleReorderEssentials = (order: OrderType) => {
-    const itemsToAdd = order.items.map((item) => ({
-      available: true,
-      category: "",
-      description: item.itemDescription,
-      item_id: item.itemId,
-      name: item.itemName,
-      price: item.itemPrice,
-      time_to_prepare: 0,
-      type: item.itemType,
-      quantity: item.itemQty,
-    }));
-    console.log("items to add: ", itemsToAdd);
 
-    setCartEssentials((prevCart) => [...itemsToAdd]);
-
-    router.push(`/essentials?room=${room}`);
-  };
+  const orderCards = (orders: OrderType[]) =>
+    orders.map((order) => (
+      <OrderCard
+        key={order.orderId}
+        order={order}
+        onReorder={() => handleReorder(order)}
+        onRate={() => {
+          setReview(true);
+          setReviewId(order.orderId);
+        }}
+      />
+    ));
 
   const star = (
     <svg xmlns="http://www.w3.org/2000/svg" fill="#f3d00c" width={50} height={50} viewBox="0 0 576 512">
@@ -251,56 +353,7 @@ function Account() {
     }
   }, [placeOrderModal]);
 
-  const formatDate = (timestampString: string) => {
-    const timestamp = parseInt(timestampString, 10);
-    const date = new Date(timestamp);
-    if (isNaN(date.getTime())) {
-      return "Invalid Date";
-    }
-    return date.toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-  };
-
-  const MEAL_IDS: Record<"BREAKFAST" | "LUNCH" | "DINNER", { veg: string; nonVeg: string }> = {
-    BREAKFAST: {
-      veg: process.env.NEXT_PUBLIC_BREAKFAST_VEG_ID || "",
-      nonVeg: process.env.NEXT_PUBLIC_BREAKFAST_NON_VEG_ID || "",
-    },
-    LUNCH: {
-      veg: process.env.NEXT_PUBLIC_LUNCH_VEG_ID || "",
-      nonVeg: process.env.NEXT_PUBLIC_LUNCH_NON_VEG_ID || "",
-    },
-    DINNER: {
-      veg: process.env.NEXT_PUBLIC_DINNER_VEG_ID || "",
-      nonVeg: process.env.NEXT_PUBLIC_DINNER_NON_VEG_ID || "",
-    },
-  };
-
-  const hasMealItems = (order: OrderType): boolean => {
-    const res = order.items.some((item) =>
-      Object.values(MEAL_IDS).some(
-        (meal) => meal.veg === item.itemId || meal.nonVeg === item.itemId || item.itemId === process.env.NEXT_PUBLIC_TEA_ID
-      )
-    );
-    return res;
-  };
-
-  const calculateTotal = (items: { itemQty: number; itemPrice: number }[]) => {
-    return items.reduce((total, item) => total + item.itemQty * item.itemPrice, 0);
-  };
-
-  // Prefer the amounts actually charged/stored on the order - fall back to a
-  // live estimate only for orders placed before these were persisted.
-  const getOrderCharges = (order: OrderType) => {
-    const subtotal = calculateTotal(order.items);
-    const platformFee = order.platformFee ?? (!hasMealItems(order) ? PLATFORM_FEE_FALLBACK : 0);
-    const gst = order.gst ?? Math.round((subtotal - order.discount) * GST_RATE);
-    const platformFeeGst = order.platformFeeGst ?? Math.round(platformFee * GST_RATE);
-    return { platformFee, gst, platformFeeGst, taxesAndOtherCharges: gst + platformFee + platformFeeGst };
-  };
+  const pastOrders = selected === "Food" ? pastFood : pastEssentails;
 
   return (
     <div className=" font-montserrat">
@@ -331,113 +384,7 @@ function Account() {
             {active.length === 0 ? (
               <div className="font-medium text-gray-500 py-3 text-center mx-3">No Active Orders</div>
             ) : (
-              <div>
-                {active.map((order) => (
-                  <div key={order.orderId} className="border-b-2 border-dashed  border-gray-300 pb-5 p-3 mb-2 rounded-lg">
-                    <div className="space-y-2 flex mb-3 font-light justify-between">
-                      <div className="text-xs">
-                        <span className="">{formatDate(order.orderedOn)}</span>
-                      </div>
-                      <div className="text-xs">
-                        {/* <span className="">{formatDate(order.orderedOn)}</span> */}
-                        <div className="flex font-normal space-x-2  items-center">
-                          <div> {order.orderStatus} </div>
-                          <CheckCircle className="text-green-500 text-[16px]" />
-                        </div>
-                      </div>
-                    </div>
-                    <div className="mt-2">
-                      {order.items.map((item) => (
-                        <div key={item.itemId} className="text-sm flex justify-between font-medium py-1 text-slate-600 ">
-                          <div className="flex">
-                            <div className="flex space-x-2 items-center">
-                              <div>
-                                <Image
-                                  alt={item.itemType}
-                                  width={15}
-                                  height={15}
-                                  src={item.itemType === "veg" ? veg.src : nonveg.src}
-                                />
-                              </div>
-                              <div className=""> {item.itemName}</div>
-                            </div>
-                            <span className="mx-1 text-gray-800"> x {item.itemQty}</span>
-                          </div>
-                          <div className="">₹ {item.itemPrice * item.itemQty}</div>
-                        </div>
-                      ))}
-                      <div className="text-sm my-3 space-y-1 font-medium text-slate-500">
-                        <div className="flex justify-between">
-                          SubTotal
-                          <span className=" ">₹{calculateTotal(order.items).toFixed(2)}</span>
-                        </div>
-                        {order.discount > 0 && (
-                          <div className="flex justify-between">
-                            Discount
-                            <span className=" ">₹{order.discount}</span>
-                          </div>
-                        )}
-                        <div className="flex justify-between">
-                          Taxes and Other Charges
-                          <span className=" ">₹{getOrderCharges(order).taxesAndOtherCharges}</span>
-                        </div>
-                        <div className="pl-3 space-y-1">
-                          <div className="flex justify-between">
-                            GST on food (5%)
-                            <span className=" ">₹{getOrderCharges(order).gst}</span>
-                          </div>
-                          {getOrderCharges(order).platformFee > 0 && (
-                            <>
-                              <div className="flex justify-between">
-                                Platform Fee
-                                <span className=" ">₹{getOrderCharges(order).platformFee}</span>
-                              </div>
-                              <div className="flex justify-between">
-                                GST on Platform Fee (5%)
-                                <span className=" ">₹{getOrderCharges(order).platformFeeGst}</span>
-                              </div>
-                            </>
-                          )}
-                        </div>
-                        <div className="flex justify-between text-red-600">
-                          Total
-                          <span className=" ">
-                            ₹
-                            {Number(calculateTotal(order.items).toFixed(2)) -
-                              order.discount +
-                              getOrderCharges(order).taxesAndOtherCharges}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex w-full mt-4 space-x-3 ">
-                      <button
-                        onClick={() => {
-                          if (order.items[0].itemCategory === "essentials") {
-                            handleReorderEssentials(order);
-                          } else {
-                            handleReorder(order);
-                          }
-                        }}
-                        className="w-full bg-red-500 text-white py-2 rounded-xl "
-                      >
-                        Reorder
-                      </button>
-                      {order.rating === -1 && (
-                        <button
-                          onClick={() => {
-                            setReview(true);
-                            setReviewId(order.orderId);
-                          }}
-                          className="w-full border-red-500 border text-red-500 bg-white py-2 rounded-xl "
-                        >
-                          Rate order
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <div>{orderCards(active)}</div>
             )}
           </div>
           <div className="pb-4 mt-4 mx-3 text-xs font-medium  text-red-500">YOUR ORDERS</div>
@@ -457,177 +404,11 @@ function Account() {
               </span>
             ))}
           </div>
-          <div className="bg-white px-3 py-1">
-            {selected === "Food" ? (
-              pastFood.length === 0 ? (
-                <div className="font-medium text-gray-500 py-3 text-center mx-3">No Past Orders</div>
-              ) : (
-                <div className="mt-2">
-                  {pastFood.map((order) => (
-                    <div key={order.orderId} className="border-b-2 border-dashed  border-gray-300 pb-5 py-3 mb-2 rounded-lg">
-                      <div className="space-y-2 flex mb-3 font-light justify-between">
-                        <div className="text-xs">
-                          <span className="">{formatDate(order.orderedOn)}</span>
-                        </div>
-                        <div className="text-xs">
-                          {/* <span className="">{formatDate(order.orderedOn)}</span> */}
-                          <div className="flex font-normal space-x-2  items-center">
-                            <div> {order.orderStatus} </div>
-                            <CheckCircle className="text-green-500 text-[16px]" />
-                          </div>
-                        </div>
-                      </div>
-                      <div className="mt-2">
-                        {order.items.map((item) => (
-                          <div key={item.itemId} className="text-sm flex justify-between text-slate-600 font-medium  py-1 ">
-                            <div className="flex">
-                              <div className="flex space-x-2 items-center">
-                                <div>
-                                  <Image
-                                    alt={item.itemType}
-                                    width={15}
-                                    height={15}
-                                    src={item.itemType === "veg" ? veg.src : nonveg.src}
-                                  />
-                                </div>
-                                <div> {item.itemName}</div>
-                              </div>
-                              <span className="mx-1 text-gray-800"> x {item.itemQty}</span>
-                            </div>
-                            <div className="">₹ {item.itemPrice * item.itemQty}</div>
-                          </div>
-                        ))}
-                        <div className="text-sm my-3 space-y-1 font-medium text-slate-500">
-                          <div className="flex justify-between">
-                            SubTotal
-                            <span className=" ">₹{calculateTotal(order.items).toFixed(2)}</span>
-                          </div>
-                          {order.discount > 0 && (
-                            <div className="flex justify-between">
-                              Discount
-                              <span className=" ">₹{order.discount}</span>
-                            </div>
-                          )}
-                          <div className="flex justify-between">
-                            Taxes and Other Charges
-                            <span className=" ">₹{getOrderCharges(order).taxesAndOtherCharges}</span>
-                          </div>
-                          <div className="pl-3 space-y-1">
-                            <div className="flex justify-between">
-                              GST on food (5%)
-                              <span className=" ">₹{getOrderCharges(order).gst}</span>
-                            </div>
-                            {getOrderCharges(order).platformFee > 0 && (
-                              <>
-                                <div className="flex justify-between">
-                                  Platform Fee
-                                  <span className=" ">₹{getOrderCharges(order).platformFee}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                  GST on Platform Fee (5%)
-                                  <span className=" ">₹{getOrderCharges(order).platformFeeGst}</span>
-                                </div>
-                              </>
-                            )}
-                          </div>
-                          <div className="flex justify-between text-red-600">
-                            Total
-                            <span className=" ">
-                              ₹
-                              {Number(calculateTotal(order.items).toFixed(2)) -
-                                order.discount +
-                                getOrderCharges(order).taxesAndOtherCharges}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex w-full mt-4 space-x-3 ">
-                        <button
-                          onClick={() => handleReorderEssentials(order)}
-                          className="w-full bg-red-500 text-white py-2 rounded-xl "
-                        >
-                          Reorder
-                        </button>
-                        {order.rating === -1 && (
-                          <button
-                            onClick={() => {
-                              setReview(true);
-                              setReviewId(order.orderId);
-                            }}
-                            className="w-full border-red-500 border text-red-500 bg-white py-2 rounded-xl "
-                          >
-                            Rate order
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )
-            ) : pastEssentails.length === 0 ? (
+          <div className="bg-white py-1">
+            {pastOrders.length === 0 ? (
               <div className="font-medium text-gray-500 py-3 text-center mx-3">No Past Orders</div>
             ) : (
-              <div className="mt-2">
-                {pastEssentails.map((order) => (
-                  <div key={order.orderId} className="border-b-2 border-dashed  border-gray-300 pb-5 py-3 mb-2 rounded-lg">
-                    <div className="space-y-2 flex mb-3 font-light justify-between">
-                      <div className="text-xs">
-                        <span className="">{formatDate(order.orderedOn)}</span>
-                      </div>
-                      <div className="text-xs">
-                        {/* <span className="">{formatDate(order.orderedOn)}</span> */}
-                        <div className="flex font-normal space-x-2  items-center">
-                          <div> {order.orderStatus} </div>
-                          <CheckCircle className="text-green-500 text-[16px]" />
-                        </div>
-                      </div>
-                    </div>
-                    <div className="mt-2">
-                      {order.items.map((item) => (
-                        <div key={item.itemId} className="text-sm flex justify-between  py-2 ">
-                          <div className="flex">
-                            <div className="flex space-x-2 items-center">
-                              <div>
-                                <Image
-                                  alt={item.itemType}
-                                  width={15}
-                                  height={15}
-                                  src={item.itemType === "veg" ? veg.src : nonveg.src}
-                                />
-                              </div>
-                              <div> {item.itemName}</div>
-                            </div>
-                            <span className="mx-1 text-gray-800"> x {item.itemQty}</span>
-                          </div>
-                          <div className="text-gray-900">₹ {item.itemPrice * item.itemQty}</div>
-                        </div>
-                      ))}
-                      <div className="mt-3 flex font-medium text-gray-700 justify-between">
-                        Total: <span className="text-red-500  "> ₹ {calculateTotal(order.items).toFixed(2)}</span>
-                      </div>
-                    </div>
-                    <div className="flex w-full mt-4 space-x-3 ">
-                      <button
-                        onClick={() => handleReorderEssentials(order)}
-                        className="w-full bg-red-500 text-white py-2 rounded-xl "
-                      >
-                        Reorder
-                      </button>
-                      {order.rating === -1 && (
-                        <button
-                          onClick={() => {
-                            setReview(true);
-                            setReviewId(order.orderId);
-                          }}
-                          className="w-full border-red-500 border text-red-500 bg-white py-2 rounded-xl "
-                        >
-                          Rate order
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <div className="mt-2">{orderCards(pastOrders)}</div>
             )}
           </div>
         </div>

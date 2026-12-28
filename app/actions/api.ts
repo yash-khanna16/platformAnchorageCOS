@@ -122,8 +122,9 @@ export async function placeOrder(dataSend: {
 
     const data = await response.json(); // Parse the JSON response
     if (!response.ok) {
-      if (response.status === 401) {
-        return { status: 401, data: data };
+      // 401: something in the order is not available. 415: the booking is not active.
+      if (response.status === 401 || response.status === 415) {
+        return { status: response.status, data: data };
       }
       const error = new Error(await response.text());
       throw error;
