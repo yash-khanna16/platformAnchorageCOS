@@ -578,7 +578,7 @@ function Account() {
                         const user = (await getAuthCustomer()) as BookingInfoType;
                         if (user) {
                           console.log("user: ", user);
-                          await insertFeedbackCOS("stay", user?.booking_id, rating, comment);
+                          await insertFeedbackCOS("stay", user?.booking_id, ratingStay, commentStay);
                           setSubmittedStayFeedback(true);
                         }
                       } catch (error) {
