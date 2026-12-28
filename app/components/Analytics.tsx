@@ -1,0 +1,36 @@
+import Script from "next/script";
+
+// Google's own snippet, plus what it has to know before it counts the visit:
+// - the stay rating link holds the booking id, which must not reach Google
+// - the QR codes in the rooms have no campaign tag, so their visits would be nameless
+// - a device that did five check-ins belongs to the front desk, and localhost is a test
+const start = `
+window.dataLayer = window.dataLayer || [];
+window.gtag = function () { dataLayer.push(arguments); };
+(function () {
+  var page = new URL(location.href), known = {};
+  if (page.searchParams.has("booking_id")) {
+    page.searchParams.delete("booking_id");
+    known.page_location = page.href;
+  }
+  if (page.searchParams.has("room") && !page.searchParams.has("utm_source") && !document.referrer) {
+    known.campaign_source = "room_qr";
+    known.campaign_medium = "qr";
+  }
+  try {
+    if (location.hostname === "localhost" || localStorage.getItem("checkIns") >= 5) known.traffic_type = "internal";
+  } catch (e) {}
+  gtag("set", known);
+})();
+gtag("js", new Date());
+gtag("config", "G-5XLZK2PKC8");
+`;
+
+export default function Analytics() {
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: start }} />
+      <Script src="https://www.googletagmanager.com/gtag/js?id=G-5XLZK2PKC8" />
+    </>
+  );
+}

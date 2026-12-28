@@ -13,7 +13,7 @@ export default async function middleware(req: NextRequest) {
 
   if (auth?.room) {
     if (path === "/") {
-      const newUrl = new URL(req.nextUrl.origin + "/home");
+      const newUrl = new URL("/home" + req.nextUrl.search, req.nextUrl.origin);
       newUrl.searchParams.set("room", auth.room as string);
       return NextResponse.redirect(newUrl);
     }

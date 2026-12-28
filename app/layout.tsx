@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import favicon from "@/app/favicon.png";
-import { GoogleAnalytics } from '@next/third-parties/google'
+import Analytics from "./components/Analytics";
 
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "COS",
+  title: { default: "Anchorage", template: "%s | Anchorage" },
   description: "Contactless Ordering System (COS) for Anchorage",
 };
 
@@ -29,8 +29,8 @@ export default function RootLayout({
         
       </head>
       <body className={inter.className}>
+        <Analytics />
         {children}
-        <GoogleAnalytics gaId="G-5XLZK2PKC8" />
       </body>
     </html>
   );
