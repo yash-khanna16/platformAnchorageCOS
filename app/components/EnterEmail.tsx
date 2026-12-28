@@ -78,7 +78,7 @@ function EnterEmail({
         onSubmit={(e) => {
           e.preventDefault();
           handleSubmit();
-          sendGAEvent('event', 'login', { value: email})
+          sendGAEvent('event', 'login')
         }}
       >
         <Field className="mx-4 my-8">
