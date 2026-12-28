@@ -169,7 +169,7 @@ function Account() {
           }
         }
         const pastOrders = orders.filter((order) => order.orderStatus === "Delivered");
-        const activeOrders = orders.filter((order) => order.orderStatus === "Placed");
+        const activeOrders = orders.filter((order) => order.orderStatus !== "Delivered");
         console.log(activeOrders);
         const pastFoodData = pastOrders.filter((order) => order.items[0].itemCategory !== "essentials");
         const pastEssentails = pastOrders.filter((order) => order.items[0].itemCategory === "essentials");
@@ -232,7 +232,7 @@ function Account() {
           }
         }
         const pastOrders = orders.filter((order) => order.orderStatus === "Delivered");
-        const activeOrders = orders.filter((order) => order.orderStatus === "Placed");
+        const activeOrders = orders.filter((order) => order.orderStatus !== "Delivered");
         const pastFood = pastOrders.filter((order) => order.items[0].itemCategory !== "essentials");
         const pastEssentails = pastOrders.filter((order) => order.items[0].itemCategory === "essentials");
         setPastFood(pastFood);
