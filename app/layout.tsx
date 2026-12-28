@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import "./theme/library-dark.css";
 import favicon from "@/app/favicon.png";
 import Analytics from "./components/Analytics";
+import LibraryColours from "./theme/LibraryColours";
+import { startTheme } from "./theme/startTheme";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -17,9 +20,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="icon" href={favicon.src} />
+        <script dangerouslySetInnerHTML={{ __html: startTheme }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
@@ -30,7 +34,7 @@ export default function RootLayout({
       </head>
       <body className={inter.className}>
         <Analytics />
-        {children}
+        <LibraryColours>{children}</LibraryColours>
       </body>
     </html>
   );

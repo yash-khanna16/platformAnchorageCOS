@@ -1,0 +1,218 @@
+/* Dark values for the two component libraries (Joy: buttons, forms, popups. Material: tables).
+   Both read these variables and fall back to their own light colours when nothing sets them,
+   so light mode is exactly what it was. Only on a screen: a printed page is always light. */
+
+/* Material's own fallback for its corner size has no unit, which would leave square corners. */
+:root {
+  --mui-shape-borderRadius: 4px;
+}
+
+@media screen {
+  :root[data-theme="dark"] {
+    /* Joy: greys */
+    --joy-palette-neutral-50: #f3f6f9;
+    --joy-palette-neutral-100: #e6edf3;
+    --joy-palette-neutral-200: #d3dce4;
+    --joy-palette-neutral-300: #b8c3ce;
+    --joy-palette-neutral-400: #98a4b0;
+    --joy-palette-neutral-500: #7d8996;
+    --joy-palette-neutral-600: #4d5866;
+    --joy-palette-neutral-700: #3a4350;
+    --joy-palette-neutral-800: #252d38;
+    --joy-palette-neutral-900: #161b22;
+    --joy-palette-neutral-mainChannel: 152 164 176;
+    --joy-palette-neutral-lightChannel: 211 220 228;
+    --joy-palette-neutral-darkChannel: 58 67 80;
+
+    --joy-palette-text-primary: #e6edf3;
+    --joy-palette-text-secondary: #b8c3ce;
+    --joy-palette-text-tertiary: #98a4b0;
+    --joy-palette-text-icon: #98a4b0;
+    --joy-palette-background-body: #0d1117;
+    --joy-palette-background-surface: #161b22;
+    --joy-palette-background-popup: #1c2230;
+    --joy-palette-background-level1: #1c2230;
+    --joy-palette-background-level2: #252d38;
+    --joy-palette-background-level3: #303946;
+    --joy-palette-background-tooltip: #3a4350;
+    --joy-palette-background-backdrop: rgba(2 5 10 / 0.6);
+    --joy-palette-divider: #2b333f;
+    --joy-palette-focusVisible: #6cb0ff;
+    --joy-shadowChannel: 0 0 0;
+    --joy-shadowOpacity: 0.45;
+
+    /* Joy: each kind of button, chip and field. The 500s are error text and focus rings. */
+    --joy-palette-neutral-plainColor: #b8c3ce;
+    --joy-palette-neutral-plainHoverColor: #e6edf3;
+    --joy-palette-neutral-plainHoverBg: #252d38;
+    --joy-palette-neutral-plainActiveBg: #303946;
+    --joy-palette-neutral-plainDisabledColor: #5f6b79;
+    --joy-palette-neutral-outlinedColor: #d3dce4;
+    --joy-palette-neutral-outlinedBorder: #3d4756;
+    --joy-palette-neutral-outlinedHoverBg: #252d38;
+    --joy-palette-neutral-outlinedActiveBg: #303946;
+    --joy-palette-neutral-outlinedDisabledColor: #5f6b79;
+    --joy-palette-neutral-outlinedDisabledBorder: #2b333f;
+    --joy-palette-neutral-softColor: #d3dce4;
+    --joy-palette-neutral-softBg: #262e3a;
+    --joy-palette-neutral-softHoverBg: #303946;
+    --joy-palette-neutral-softActiveColor: #e6edf3;
+    --joy-palette-neutral-softActiveBg: #3a4350;
+    --joy-palette-neutral-softDisabledColor: #5f6b79;
+    --joy-palette-neutral-softDisabledBg: #1e252f;
+    --joy-palette-neutral-solidBg: #4d5866;
+    --joy-palette-neutral-solidHoverBg: #3a4350;
+    --joy-palette-neutral-solidActiveBg: #303946;
+    --joy-palette-neutral-solidDisabledColor: #7d8996;
+    --joy-palette-neutral-solidDisabledBg: #252d38;
+
+    --joy-palette-primary-500: #58a3f2;
+    --joy-palette-primary-solidBg: #0b6bcb;
+    --joy-palette-primary-mainChannel: 108 176 255;
+    --joy-palette-primary-plainColor: #7fb9f5;
+    --joy-palette-primary-plainHoverBg: #152c47;
+    --joy-palette-primary-plainActiveBg: #1b3a5e;
+    --joy-palette-primary-plainDisabledColor: #5f6b79;
+    --joy-palette-primary-outlinedColor: #a9d1fb;
+    --joy-palette-primary-outlinedBorder: #2d5f94;
+    --joy-palette-primary-outlinedHoverBg: #152c47;
+    --joy-palette-primary-outlinedActiveBg: #1b3a5e;
+    --joy-palette-primary-outlinedDisabledColor: #5f6b79;
+    --joy-palette-primary-outlinedDisabledBorder: #2b333f;
+    --joy-palette-primary-softColor: #b5d6fa;
+    --joy-palette-primary-softBg: #152c47;
+    --joy-palette-primary-softHoverBg: #1b3a5e;
+    --joy-palette-primary-softActiveColor: #d7e8fc;
+    --joy-palette-primary-softActiveBg: #234a77;
+    --joy-palette-primary-softDisabledColor: #5f6b79;
+    --joy-palette-primary-softDisabledBg: #1e252f;
+    --joy-palette-primary-solidDisabledColor: #7d8996;
+    --joy-palette-primary-solidDisabledBg: #252d38;
+
+    --joy-palette-danger-500: #f58a8a;
+    --joy-palette-danger-solidBg: #c41c1c;
+    --joy-palette-danger-mainChannel: 240 128 128;
+    --joy-palette-danger-plainColor: #f58a8a;
+    --joy-palette-danger-plainHoverBg: #351b1e;
+    --joy-palette-danger-plainActiveBg: #4a2226;
+    --joy-palette-danger-plainDisabledColor: #5f6b79;
+    --joy-palette-danger-outlinedColor: #f7a8a8;
+    --joy-palette-danger-outlinedBorder: #8a3a3f;
+    --joy-palette-danger-outlinedHoverBg: #351b1e;
+    --joy-palette-danger-outlinedActiveBg: #4a2226;
+    --joy-palette-danger-outlinedDisabledColor: #5f6b79;
+    --joy-palette-danger-outlinedDisabledBorder: #2b333f;
+    --joy-palette-danger-softColor: #f7b4b4;
+    --joy-palette-danger-softBg: #3a1c1f;
+    --joy-palette-danger-softHoverBg: #4a2226;
+    --joy-palette-danger-softActiveColor: #fcd9d9;
+    --joy-palette-danger-softActiveBg: #5e2a2f;
+    --joy-palette-danger-softDisabledColor: #5f6b79;
+    --joy-palette-danger-softDisabledBg: #1e252f;
+    --joy-palette-danger-solidDisabledColor: #7d8996;
+    --joy-palette-danger-solidDisabledBg: #252d38;
+
+    --joy-palette-success-500: #56c470;
+    --joy-palette-success-solidBg: #1f7a1f;
+    --joy-palette-success-mainChannel: 86 196 112;
+    --joy-palette-success-plainColor: #6fd08c;
+    --joy-palette-success-plainHoverBg: #14301f;
+    --joy-palette-success-plainActiveBg: #1a4029;
+    --joy-palette-success-plainDisabledColor: #5f6b79;
+    --joy-palette-success-outlinedColor: #8bdca2;
+    --joy-palette-success-outlinedBorder: #2f6b3f;
+    --joy-palette-success-outlinedHoverBg: #14301f;
+    --joy-palette-success-outlinedActiveBg: #1a4029;
+    --joy-palette-success-outlinedDisabledColor: #5f6b79;
+    --joy-palette-success-outlinedDisabledBorder: #2b333f;
+    --joy-palette-success-softColor: #9be3af;
+    --joy-palette-success-softBg: #15301f;
+    --joy-palette-success-softHoverBg: #1a4029;
+    --joy-palette-success-softActiveColor: #c6f1d1;
+    --joy-palette-success-softActiveBg: #215234;
+    --joy-palette-success-softDisabledColor: #5f6b79;
+    --joy-palette-success-softDisabledBg: #1e252f;
+    --joy-palette-success-solidDisabledColor: #7d8996;
+    --joy-palette-success-solidDisabledBg: #252d38;
+
+    --joy-palette-warning-500: #e0a04a;
+    --joy-palette-warning-solidBg: #9a5b13;
+    --joy-palette-warning-mainChannel: 234 171 84;
+    --joy-palette-warning-plainColor: #eab56a;
+    --joy-palette-warning-plainHoverBg: #33250f;
+    --joy-palette-warning-plainActiveBg: #463314;
+    --joy-palette-warning-plainDisabledColor: #5f6b79;
+    --joy-palette-warning-outlinedColor: #f0c27f;
+    --joy-palette-warning-outlinedBorder: #7d5a22;
+    --joy-palette-warning-outlinedHoverBg: #33250f;
+    --joy-palette-warning-outlinedActiveBg: #463314;
+    --joy-palette-warning-outlinedDisabledColor: #5f6b79;
+    --joy-palette-warning-outlinedDisabledBorder: #2b333f;
+    --joy-palette-warning-softColor: #f2cd94;
+    --joy-palette-warning-softBg: #33250f;
+    --joy-palette-warning-softHoverBg: #463314;
+    --joy-palette-warning-softActiveColor: #f9e4c3;
+    --joy-palette-warning-softActiveBg: #5a421a;
+    --joy-palette-warning-softDisabledColor: #5f6b79;
+    --joy-palette-warning-softDisabledBg: #1e252f;
+    --joy-palette-warning-solidDisabledColor: #7d8996;
+    --joy-palette-warning-solidDisabledBg: #252d38;
+
+    /* Material */
+    --mui-palette-text-primary: #e6edf3;
+    --mui-palette-text-primaryChannel: 230 237 243;
+    --mui-palette-text-secondary: #a9b4c0;
+    --mui-palette-text-secondaryChannel: 169 180 192;
+    --mui-palette-text-disabled: #6b7582;
+    --mui-palette-background-default: #161b22;
+    --mui-palette-background-defaultChannel: 22 27 34;
+    --mui-palette-background-paper: #161b22;
+    --mui-palette-background-paperChannel: 22 27 34;
+    --mui-palette-common-background: #0d1117;
+    --mui-palette-common-backgroundChannel: 13 17 23;
+    --mui-palette-common-onBackground: #e6edf3;
+    --mui-palette-common-onBackgroundChannel: 230 237 243;
+    --mui-palette-divider: #2b333f;
+    --mui-palette-dividerChannel: 43 51 63;
+    --mui-palette-TableCell-border: #2b333f;
+    --mui-palette-action-active: #a9b4c0;
+    --mui-palette-action-activeChannel: 169 180 192;
+    --mui-palette-action-hover: rgba(230, 237, 243, 0.06);
+    --mui-palette-action-hoverOpacity: 0.06;
+    --mui-palette-action-selected: rgba(230, 237, 243, 0.12);
+    --mui-palette-action-selectedChannel: 230 237 243;
+    --mui-palette-action-selectedOpacity: 0.12;
+    --mui-palette-action-disabled: rgba(230, 237, 243, 0.32);
+    --mui-palette-action-disabledBackground: rgba(230, 237, 243, 0.12);
+    --mui-palette-action-focus: rgba(230, 237, 243, 0.12);
+    --mui-palette-error-main: #f87171;
+    --mui-palette-error-mainChannel: 248 113 113;
+    --mui-palette-error-light: #fca5a5;
+    --mui-palette-error-lightChannel: 252 165 165;
+    --mui-palette-error-dark: #cf3636;
+    --mui-palette-error-darkChannel: 207 54 54;
+    --mui-palette-warning-main: #e3b341;
+    --mui-palette-warning-mainChannel: 227 179 65;
+    --mui-palette-warning-light: #f0c97a;
+    --mui-palette-warning-lightChannel: 240 201 122;
+    --mui-palette-Alert-errorColor: #f7b4b4;
+    --mui-palette-Alert-errorStandardBg: #3a1c1f;
+    --mui-palette-Alert-errorIconColor: #f87171;
+    --mui-palette-Alert-warningColor: #f2cd94;
+    --mui-palette-Alert-warningStandardBg: #33250f;
+    --mui-palette-Alert-warningIconColor: #e3b341;
+    --mui-palette-Alert-infoColor: #b5d6fa;
+    --mui-palette-Alert-infoStandardBg: #152c47;
+    --mui-palette-Alert-infoIconColor: #6cb0ff;
+    --mui-palette-Alert-successColor: #9be3af;
+    --mui-palette-Alert-successStandardBg: #15301f;
+    --mui-palette-Alert-successIconColor: #46c263;
+    --mui-palette-Skeleton-bg: rgba(230, 237, 243, 0.12);
+  }
+
+  /* The filter and column panels of the tables write in blue, which needs a lighter blue than a
+     blue button does. */
+  :root[data-theme="dark"] .MuiDataGrid-panel {
+    --mui-palette-primary-main: #58a6ff;
+  }
+}

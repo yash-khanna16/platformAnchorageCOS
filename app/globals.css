@@ -2,6 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Light and dark. The colours are in app/theme, see tailwind.config.ts.
+   ":root body" also wins from the colours of Next's own "not found" and crash pages. */
+:root body {
+  @apply bg-page text-black;
+}
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+  /* Plain fields: the browser's own dark grey does not match. Any class still wins. */
+  :where([data-theme="dark"]) :where(input:not([type]), input[type="text"], input[type="tel"], input[type="number"], input[type="email"], textarea) {
+    background-color: rgb(var(--bg-white));
+  }
+}
+
 /* Chrome, Safari, Edge, Opera */
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {
