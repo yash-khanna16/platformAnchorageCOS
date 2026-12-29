@@ -11,5 +11,5 @@ export default function WelcomeSnow() {
       .then(({ snow }) => setOn(snow === true))
       .catch(() => {}); // then without
   }, []);
-  return <Snow on={on} page="/" highest={26} layer="z-[31]" className="inset-x-0 bottom-0 top-[20%]" />;
+  return <Snow on={on} page="/" highest={26} layer="z-[31]" className="inset-x-0 bottom-0 top-[20%]" toTheEdge />;
 }

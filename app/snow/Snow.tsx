@@ -1,8 +1,10 @@
 "use client";
 import React, { useEffect, useRef } from "react";
+import { goesBelow, reachBelow } from "./below";
 import type { Snowfall } from "./fall";
 
 const QUIET_START = 1200; // ms, the page itself comes first
+const BEHIND_BUTTONS = 40; // px, the pile where it lies behind Safari's buttons, or little of it is seen
 
 type Props = {
   on: boolean;
@@ -10,6 +12,7 @@ type Props = {
   highest: number; // px, of the snow at the bottom
   layer: string; // how high it lies over the page
   className: string; // where it falls
+  toTheEdge?: boolean; // nothing of ours is at the bottom, so it may lie behind Safari's buttons on an iPhone
   inside?: boolean; // in a menu, which it fills, instead of over the whole screen
   soon?: boolean; // no quiet start
   apron?: { layer: string; className: string }; // where a bar lies below the pile, for what slides off
@@ -20,15 +23,18 @@ type Props = {
 // the bars stayed black after switching to light. Something clearly taller than the screen it leaves out,
 // and looks at what lies below. So this reaches a quarter of a screen above the top. Inside it, the
 // screen is the lower 80%.
+//
+// Safari also cuts off everything fixed at the edge of the page's area, above its own buttons. Only not
+// inside another layer, and `will-change` makes one. Without that the pile hangs above the buttons.
 const Tall = ({ layer, children }: { layer: string; children: React.ReactNode }) => (
-  <div aria-hidden="true" className={`pointer-events-none fixed inset-x-0 -top-1/4 bottom-0 print:hidden ${layer}`}>
-    {children}
+  <div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 top-0 h-0 will-change-[opacity] print:hidden ${layer}`}>
+    <div className="pointer-events-none fixed inset-x-0 -top-1/4 bottom-0">{children}</div>
   </div>
 );
 
 // Lies over the page and lets every tap through. Without it nothing is missing: if its file can't
 // be loaded, or the device asks for less motion, the page is as always.
-export default function Snow({ on, page, highest, layer, className, inside, soon, apron }: Props) {
+export default function Snow({ on, page, highest, layer, className, toTheEdge, inside, soon, apron }: Props) {
   const place = useRef<HTMLDivElement>(null);
   const front = useRef<HTMLDivElement>(null);
   const fall = useRef<Snowfall | null>(null);
@@ -36,10 +42,12 @@ export default function Snow({ on, page, highest, layer, className, inside, soon
   useEffect(() => {
     if (!on || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let gone = false;
+    const below = toTheEdge && goesBelow();
+    const letGo = below && place.current ? reachBelow(place.current) : undefined;
     const start = setTimeout(async () => {
       try {
         const { letItSnow } = await import("./fall");
-        if (!gone && place.current) fall.current = letItSnow(place.current, highest, front.current);
+        if (!gone && place.current) fall.current = letItSnow(place.current, below ? BEHIND_BUTTONS : highest, front.current);
       } catch (error) {
         console.log(error);
       }
@@ -48,12 +56,13 @@ export default function Snow({ on, page, highest, layer, className, inside, soon
     document.addEventListener("visibilitychange", back);
     return () => {
       gone = true;
+      letGo?.();
       clearTimeout(start);
       document.removeEventListener("visibilitychange", back);
       fall.current?.stop();
       fall.current = null;
     };
-  }, [on, highest, soon]);
+  }, [on, highest, soon, toTheEdge]);
 
   useEffect(() => fall.current?.again(), [page]);
 
