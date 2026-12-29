@@ -1,6 +1,6 @@
 import { smaller } from "./smaller";
 
-const SLOWEST = 25; // bytes in a millisecond, 0.2 Mbit/s
+const SLOWEST = 30; // bytes in a millisecond, 0.24 Mbit/s
 
 async function sendOnce(photo: Blob, fileName: string, name: string): Promise<string> {
   const form = new FormData();
