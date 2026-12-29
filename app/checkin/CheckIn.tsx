@@ -256,6 +256,8 @@ export default function CheckIn({ caretaker, meals: atFirst }: Props) {
         view={view}
         onOther={eaters.length > 1 ? goBack : undefined}
         onUndo={() => undo(eater)}
+        // Not on the desk's phone, where the next guest is waiting. Back in the browser shows this page again.
+        onOffer={own && !isForManyRooms() ? () => router.push(`/home?room=${encodeURIComponent(room)}`) : undefined}
         onOver={own ? openMenu : nextGuest}
       />
     );
