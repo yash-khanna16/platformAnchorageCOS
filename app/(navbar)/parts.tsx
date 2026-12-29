@@ -1,5 +1,5 @@
 "use client";
-import SnowText from "@/app/snow/SnowText";
+import SnowText, { SnowLedge } from "@/app/snow/SnowText";
 // The building blocks of the guest screens.
 import {
   AccessTime, Add, ArrowBack, ArrowForward, CheckCircle, ErrorOutline, Info, LocalOffer, Phone, Remove, Restaurant, WifiOff,
@@ -52,6 +52,7 @@ export function TopBar({ title, back, pill = <RoomPill />, children }: TopBarPro
         {pill}
         {children}
       </div>
+      <SnowLedge />
     </header>
   );
 }
@@ -243,7 +244,7 @@ export const Loading = ({ rows = 5, pictures = true }: { rows?: number; pictures
 
 const barShape = "mx-auto flex min-h-14 w-full max-w-xl items-center justify-between gap-3 rounded-2xl px-[18px] py-2 text-left font-bold text-white";
 const Floating = ({ children }: { children: React.ReactNode }) => (
-  <div className="pointer-events-none fixed inset-x-0 bottom-16 z-30 px-3 pb-3 [&>*]:pointer-events-auto">{children}</div>
+  <div className="pointer-events-none fixed inset-x-0 bottom-16 z-[32] px-3 pb-3 [&>*]:pointer-events-auto">{children}</div>
 );
 
 export function CartBar({ kind }: { kind: Kind }) {

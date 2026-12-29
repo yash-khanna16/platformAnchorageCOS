@@ -15,7 +15,7 @@ export default function GuestSnow() {
       on={menu?.snow === true}
       page={path}
       highest={26}
-      layer={`z-[25] ${shown}`}
+      layer={`z-[31] ${shown}`}
       className="inset-x-0 bottom-16 top-[20%]"
       apron={{ layer: `z-[45] ${shown}`, className: "inset-x-0 bottom-0 h-16" }}
     />

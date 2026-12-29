@@ -3,6 +3,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { readRoom } from "@/lib/phone";
+import SnowText, { SnowLedge } from "@/app/snow/SnowText";
+import WelcomeSnow from "@/app/snow/WelcomeSnow";
 import Logo from "./favicon.png";
 
 // For guests who open the app without the QR in their room.
@@ -18,8 +20,9 @@ export default function Home() {
 
   return (
     <div className="font-montserrat text-ink">
-      <div className="border-b p-4">
+      <div className="relative border-b p-4">
         <Image alt="Anchorage" src={Logo} height={36} width={36} />
+        <SnowLedge />
       </div>
       <form
         className="mt-6 px-4"
@@ -30,7 +33,7 @@ export default function Home() {
           router.push(`${cart ? "/cart" : "/home"}?room=${encodeURIComponent(room)}`);
         }}
       >
-        <div className="font-semibold text-2xl">Welcome to Anchorage!</div>
+        <div className="font-semibold text-2xl"><SnowText>Welcome to Anchorage!</SnowText></div>
         <label htmlFor="room" className="block mt-4 text-slate-600 font-semibold">
           Enter your room number
         </label>
@@ -49,6 +52,7 @@ export default function Home() {
           Next
         </button>
       </form>
+      <WelcomeSnow />
     </div>
   );
 }

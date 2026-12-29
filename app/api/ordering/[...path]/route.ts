@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 const COOKIE = "guest";
 const COOKIE_PATH = "/api/ordering";
-const READS = ["menu", "orders", "stay", "checkin", "meal"];
+const READS = ["menu", "orders", "stay", "checkin", "meal", "snow"];
 const WRITES = [
   "cart", "order", "confirm", "code", "code/check", "rate", "checkin",
   "meal/came", "meal/undo", "meal/ask", "meal/answer", "meal/stop",
