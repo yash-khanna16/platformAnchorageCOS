@@ -2,7 +2,7 @@
 // What all guest screens share: the room, the menu, the cart and the guest's orders.
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ask, Cart, Item, Kind, Menu, Order, Refused } from "@/lib/ordering";
+import { ask, Cart, isOpen, Item, Kind, Menu, Order, Refused } from "@/lib/ordering";
 import {
   Baskets, emptyBasket, Items, LastOrder, newKey, OpenOrder,
   readBaskets, readLast, readOpen, readRoom, saveBaskets, saveLast, saveOpen, saveRoom,
@@ -12,8 +12,6 @@ import { track } from "@/lib/track";
 const MAX = 20; // of one dish, as on the server
 const MENU_AGE = 2 * 60 * 1000;
 const ORDERS_AGE = 10 * 1000;
-
-const isOpen = (order: Order) => order.status !== "Delivered";
 
 function useOrdering() {
   const params = useSearchParams();

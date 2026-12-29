@@ -60,6 +60,11 @@ export type Order = {
   stars: number | null;
 };
 
+// On its way. Staff can forget to press "Delivered", so three hours after it should have been
+// ready an order counts as done.
+export const isOpen = (order: Order) =>
+  order.status !== "Delivered" && Date.now() < (order.ready ?? order.steps.placed) + 3 * 60 * 60 * 1000;
+
 export type Stay = {
   name: string | null;
   room: string;

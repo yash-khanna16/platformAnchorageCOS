@@ -2,7 +2,7 @@
 import { AccessTime, Info, Star, StarBorder } from "@mui/icons-material";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { ask, dayAndTime, Order, Refused, rupees, time } from "@/lib/ordering";
+import { ask, dayAndTime, isOpen, Order, Refused, rupees, time } from "@/lib/ordering";
 import type { OpenOrder } from "@/lib/phone";
 import { track } from "@/lib/track";
 import ConfirmSheet from "../ConfirmSheet";
@@ -217,7 +217,7 @@ export default function Orders() {
   useEffect(() => { loadOrders(); }, [loadOrders]);
 
   const all = orders ?? [];
-  const open = all.filter((order) => order.status !== "Delivered");
+  const open = all.filter(isOpen);
   const newest = all[0];
   const justDone =
     !rejected && open.length === 0 && newest && now - (newest.steps.delivered ?? newest.steps.placed) < JUST_DELIVERED ? newest : undefined;

@@ -1,6 +1,6 @@
 "use client";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { capital, Dish, greeting, Menu, Order, rupees, time } from "@/lib/ordering";
+import { capital, Dish, greeting, isOpen, Menu, Order, rupees, time } from "@/lib/ordering";
 import { track } from "@/lib/track";
 import { forGoogle, useShared } from "../OrderingProvider";
 import { stepName } from "../orders/steps";
@@ -90,7 +90,7 @@ export default function Food() {
 
   const shut = menu.phase === "buffet" || menu.phase === "stopped";
   const cartEmpty = Object.keys(baskets.food.items).length === 0;
-  const open = orders?.find((order) => order.status !== "Delivered");
+  const open = orders?.find(isOpen);
   const showLast =
     !shut && cartEmpty && !open && chosen === POPULAR && menu.dishes.some((dish) => dish.orderable && last?.items[dish.id]);
   const inGroup =
