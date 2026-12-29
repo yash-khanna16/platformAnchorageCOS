@@ -149,7 +149,7 @@ export function restOnTitles(scope: ParentNode, colors: () => Colors, throwUp: T
   }
 
   const add = (one: Title, middle: number, amount: number) => {
-    const reach = 7;
+    const reach = one.share === RESTING ? 7 : 24; // on a ledge it spreads out
     for (let at = Math.max(0, middle - reach); at <= Math.min(one.aims.length - 1, middle + reach); at++) {
       if (one.part[at] !== one.part[middle]) continue;
       one.aims[at] = Math.min(one.limits[at], one.aims[at] + (amount * (1 + Math.cos((Math.PI * (at - middle)) / reach))) / 2 / reach);
