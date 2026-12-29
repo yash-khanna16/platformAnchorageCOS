@@ -6,7 +6,7 @@ const GOOGLE_ID = "G-QSS2JV53GT";
 
 // Google's own snippet, plus what it has to know before it counts the visit:
 // - the stay rating link holds the booking id, which must not reach Google
-// - the QR codes in the rooms have no campaign tag, so their visits would be nameless
+// - the QR codes in the rooms and at the front desk have no campaign tag, so their visits would be nameless
 // - a device that did five check-ins in 30 days belongs to the front desk (as in lib/phone.ts),
 //   and localhost is a test
 const start = `
@@ -18,8 +18,9 @@ window.gtag = function () { dataLayer.push(arguments); };
     page.searchParams.delete("booking_id");
     known.page_location = page.href;
   }
-  if (page.searchParams.has("room") && !page.searchParams.has("utm_source") && !document.referrer) {
-    known.campaign_source = "room_qr";
+  var code = page.searchParams.has("room") ? "room_qr" : page.pathname === "/checkin" ? "front_desk_card" : "";
+  if (code && !page.searchParams.has("utm_source") && !document.referrer) {
+    known.campaign_source = code;
     known.campaign_medium = "qr";
   }
   try {

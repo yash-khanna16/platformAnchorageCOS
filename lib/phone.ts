@@ -1,5 +1,6 @@
-// What stays on the guest's phone: the cart, the last order, the room, the days somebody checked
-// in on it and a random key. No names, no numbers. On a caretaker's phone it is today's list.
+// What stays on the guest's phone: the cart, the last order, the room, a random key, and when and to
+// which rooms somebody checked in on it. No names, no numbers. On a caretaker's phone it is today's
+// list.
 import type { Kind } from "./ordering";
 
 export type Items = Record<string, number>;
@@ -38,18 +39,25 @@ export const writeTab = (name: string, value: unknown) => write(name, value, "se
 
 // ---- Whose phone is it
 //
-// Guest after guest checks in on the front desk's phone, so it gives itself away and nothing has
-// to be set up on it. Analytics.tsx looks at the same days.
+// The code at the front desk opens the same page on every phone. Guest after guest checks in on the
+// desk's own phone, so it gives itself away and nothing has to be set up on it. Analytics.tsx looks
+// at the same days.
 const CHECK_INS = "checkInDays";
+const ROOMS = "checkInRooms"; // of the last day, each with the time of its last check-in
 const DAY = 24 * 60 * 60 * 1000;
 
 // The last five. An earlier version only counted them.
 const checkIns = () => read<number[]>(CHECK_INS) ?? Array<number>(Math.min(read<number>("checkIns") ?? 0, 5)).fill(Date.now());
 const checkInsWithin = (time: number) => checkIns().filter((at) => at > Date.now() - time).length;
+const checkInRooms = () => Object.entries(read<Record<string, number>>(ROOMS) ?? {}).filter(([, at]) => at > Date.now() - DAY);
 
-export const countCheckIn = () => write(CHECK_INS, [...checkIns(), Date.now()].slice(-5));
+export function countCheckIn(room: string) {
+  write(CHECK_INS, [...checkIns(), Date.now()].slice(-5));
+  write(ROOMS, Object.fromEntries([...checkInRooms(), [room, Date.now()]]));
+}
 export const isFrontDesk = () => checkInsWithin(30 * DAY) >= 5;
 export const isShared = () => checkInsWithin(DAY) > 0; // somebody else checked in here just before
+export const isForManyRooms = () => checkInRooms().length > 1; // a new phone at the desk, or a guest who helps others
 
 export const newKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 

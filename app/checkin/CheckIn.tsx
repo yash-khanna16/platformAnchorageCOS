@@ -1,6 +1,6 @@
 "use client";
-// What the code at the front desk and at the buffet opens. First the room number, and the people in
-// that room decide what comes next.
+// What the code at the front desk and at the buffet opens, on every phone. First the room number, and
+// the people in that room decide what comes next.
 //
 // Check-in has three steps: the room, the name, then the email and photos of an ID. On the guest's
 // own phone the menu opens by itself afterwards. On the front desk's phone the first step is back,
@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Asked, Eater, eatersOf, Eating, Green, Kind, Meals, send, View, viewOf } from "@/lib/meals";
 import { ask, capital, HOUSE, Person, Refused, time } from "@/lib/ordering";
-import { countCheckIn, forgetGuest, isFrontDesk, isShared, readRoom, readTab, writeTab } from "@/lib/phone";
+import { countCheckIn, forgetGuest, isForManyRooms, isFrontDesk, isShared, readRoom, readTab, writeTab } from "@/lib/phone";
 import { track } from "@/lib/track";
 import { Good, Pill, TopBar } from "../(navbar)/parts";
 import GreenPage from "./GreenPage";
@@ -72,6 +72,7 @@ export default function CheckIn({ caretaker, meals: atFirst }: Props) {
   const { room, people, eating, person, entered, eater, view } = progress;
   const eaters = eatersOf(people, eating);
   const step = person || eater ? progress.step : Math.min(progress.step, people.length + eaters.length ? 2 : 1);
+  const alone = own === true && !isShared(); // nobody else checked in on this phone just before
   const change = (more: Partial<Progress>) => setProgress((now) => ({ ...now, ...more }));
 
   useEffect(() => {
@@ -155,6 +156,7 @@ export default function CheckIn({ caretaker, meals: atFirst }: Props) {
   }
   async function nextGuest() {
     await rewind();
+    setOwn(!isFrontDesk());
     setProgress(START);
   }
 
@@ -167,7 +169,6 @@ export default function CheckIn({ caretaker, meals: atFirst }: Props) {
 
   async function finish() {
     const { front, back } = entered.photos;
-    const alone = own && !isShared(); // nobody else checked in on this phone just before
     const answer = await ask<{ ok: true } | Refused>(room, "checkin", {
       person: person?.id,
       front,
@@ -178,9 +179,9 @@ export default function CheckIn({ caretaker, meals: atFirst }: Props) {
     if (!answer.ok) return gone();
 
     forgetGuest({ cart: !alone });
-    countCheckIn();
+    countCheckIn(room);
     track.checkedIn();
-    if (own) {
+    if (!isFrontDesk() && !isForManyRooms()) {
       writeTab("checked-in", room); // for the green line above the menu
       return openMenu();
     }
@@ -302,6 +303,7 @@ export default function CheckIn({ caretaker, meals: atFirst }: Props) {
             eaters={eaters}
             meal={meal}
             onCheckIn={(picked) => {
+              ask(room, "forget", {}).catch(console.log); // whoever is still signed in on this phone
               if (eaters.length) track.checkInStep("room");
               track.checkInStep("name");
               goOn(3, { person: picked, eater: null, entered: picked.id === person?.id ? entered : NOTHING });
@@ -311,7 +313,7 @@ export default function CheckIn({ caretaker, meals: atFirst }: Props) {
         )}
         {step === 3 && person && (
           <IdStep
-            own={own === true}
+            own={alone}
             room={room}
             person={person}
             entered={entered}
