@@ -5,6 +5,9 @@
 #   bash scripts/deploy.sh         build it, test it beside the live version, then swap
 #   bash scripts/deploy.sh undo    go back to the version that was live before
 #
+# With BUILT=<image> it takes a version that GitHub has built already, instead of
+# building it here. scripts/release.sh in the server's repository does that.
+#
 # The live version is not touched until the new one has passed its checks, and it
 # comes back by itself if anything goes wrong after the swap.
 
@@ -92,9 +95,12 @@ say "1 of 4  Checking the server..."
 [ "$(about "$NAME" '{{len .Mounts}}')" = 0 ] || give_up "the live container uses extra storage that this script does not know about."
 case "$(about "$NAME" '{{.HostConfig.NetworkMode}}')" in default|bridge) ;; *) give_up "the live container uses a network this script does not know about." ;; esac
 [ "$(df -Pm / | awk 'NR==2{print $4}')" -ge 5000 ] || give_up "less than 5 GB of disk is free."
-# Building needs memory, and the live apps on this server must not run out of it.
-free_memory="$(awk '/^(MemAvailable|SwapFree):/{sum += $2} END{print int(sum / 1024)}' /proc/meminfo)"
-[ "$free_memory" -ge "${MEMORY_NEEDED:-1500}" ] || give_up "only $free_memory MB of memory is free, and building needs 1500 MB."
+# Building needs memory, and the live apps on this server must not run out of it. The
+# test copy of a version that is built already needs far less. Swap does not count, it
+# would slow the live apps down.
+needed="${MEMORY_NEEDED:-$([ -n "${BUILT:-}" ] && echo 400 || echo 1500)}"
+free_memory="$(awk '/^MemAvailable:/{print int($2 / 1024)}' /proc/meminfo)"
+[ "$free_memory" -ge "$needed" ] || give_up "only $free_memory MB of memory is free, and this needs $needed MB."
 
 # Copy the live container's own settings, so nothing has to be typed again.
 "${D[@]}" inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$NAME" | grep -vE '^(PATH|NODE_VERSION|YARN_VERSION|HOME|HOSTNAME)=|^$' > "$SETTINGS"
@@ -109,8 +115,14 @@ done < <("${D[@]}" inspect -f '{{range $p, $b := .HostConfig.PortBindings}}{{ran
 echo "        OK. $(wc -l < "$SETTINGS") settings copied, port $HOST_PORT."
 
 # ---- 2. Build ----------------------------------------------------------------
-say "2 of 4  Building the new version. This takes about 5 minutes..."
-"${D[@]}" build -t "$IMAGE" "$HERE" > "$BUILD_LOG" 2>&1 || { tail -15 "$BUILD_LOG"; give_up "the build failed."; }
+if [ -n "${BUILT:-}" ]; then
+  say "2 of 4  Taking the version that GitHub has built..."
+  "${D[@]}" tag "$BUILT" "$IMAGE" || give_up "there is no $BUILT on this server."
+  "${D[@]}" rmi "$BUILT" >/dev/null      # only the name: that one must never move to a later version
+else
+  say "2 of 4  Building the new version. This takes about 5 minutes..."
+  "${D[@]}" build -t "$IMAGE" "$HERE" > "$BUILD_LOG" 2>&1 || { tail -15 "$BUILD_LOG"; give_up "the build failed."; }
+fi
 echo "        OK."
 
 # ---- 3. Test it beside the live version --------------------------------------

@@ -20,5 +20,6 @@ COPY . .
 EXPOSE 3000
 
 # Define the command to start the Next.js application
-RUN npm run build
+# (the build's own cache is 300 MB that the running app never reads)
+RUN npm run build && rm -rf .next/cache
 CMD ["npm", "run", "start"]
