@@ -1,9 +1,12 @@
 // Snow that settles on letters. Every <SnowText> gets a thin cap on top of its letters, never on
 // them: the height of the letters is measured once, and the snow only lies above it. The cap is
-// drawn inside the title itself, so it scrolls along without any delay.
+// drawn inside the title itself, so it scrolls along without any delay. A <SnowLedge> is the same for
+// the lower edge of a bar.
 
 const FULL_AFTER = 24; // seconds until a cap slides off, about
-export const RESTING = 0.4; // so many of the flakes settle, all others fall past
+export const RESTING = 0.4; // so many of the flakes settle on titles, all others fall past
+const ON_LEDGES = 0.25; // and so many of the others on a ledge
+const LEDGE = 5; // px of snow there
 
 type Colors = { top: string; bottom: string; edge: string };
 type Throw = (x: number, y: number, vx: number, vy: number) => void;
@@ -17,9 +20,10 @@ type Title = {
   limits: Float32Array; heights: Float32Array; aims: Float32Array;
   full: number; ink: number;
   slide: { at: number; way: number } | null;
+  share: number; // how many of the flakes settle here
 };
 
-export function restOnTitles(colors: () => Colors, throwUp: Throw) {
+export function restOnTitles(scope: ParentNode, colors: () => Colors, throwUp: Throw) {
   let titles: Title[] = [];
 
   // Draws the words again, unseen, to find out where their ink begins.
@@ -96,20 +100,41 @@ export function restOnTitles(colors: () => Colors, throwUp: Throw) {
     pen.setTransform(sharp, 0, 0, sharp, 0, 0);
     return {
       host, canvas, pen, text: host.textContent ?? "", width: box.width, height: box.height, dx: 0, dy: -above, x: box.left, y: box.top - above,
-      letters, part, limits, heights: new Float32Array(wide), aims: new Float32Array(wide), full, ink: inked, slide: null,
+      letters, part, limits, heights: new Float32Array(wide), aims: new Float32Array(wide), full, ink: inked, slide: null, share: RESTING,
+    };
+  }
+
+  // The lower edge of a bar: one straight line to lie on.
+  function ledge(host: HTMLElement, canvas: HTMLCanvasElement): Title | null {
+    const pen = canvas.getContext("2d");
+    if (getComputedStyle(canvas).display === "none") canvas.style.display = "block";
+    const box = canvas.getBoundingClientRect();
+    if (!pen || !box.width) return null;
+    const wide = Math.ceil(box.width);
+    const sharp = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = wide * sharp;
+    canvas.height = Math.round(box.height * sharp);
+    pen.setTransform(sharp, 0, 0, sharp, 0, 0);
+    const [a, b] = [Math.random() * 6.3, Math.random() * 6.3];
+    const limits = Float32Array.from({ length: wide }, (_, at) => LEDGE * (0.72 + 0.18 * Math.sin(at / 37 + a) + 0.1 * Math.sin(at / 15 + b)));
+    const outer = host.getBoundingClientRect();
+    return {
+      host, canvas, pen, text: "", width: outer.width, height: outer.height, dx: box.left - outer.left, dy: box.top - outer.top, x: box.left, y: box.top,
+      letters: new Float32Array(wide).fill(box.height), part: new Int16Array(wide), limits, heights: new Float32Array(wide), aims: new Float32Array(wide),
+      full: limits.reduce((sum, one) => sum + one, 0), ink: wide, slide: null, share: (1 - RESTING) * ON_LEDGES,
     };
   }
 
   // Finds new titles, forgets old ones, measures changed ones again.
   function look() {
     const next: Title[] = [];
-    document.querySelectorAll<HTMLElement>("[data-snow-rest]").forEach((host) => {
-      const canvas = host.querySelector("canvas");
-      if (!canvas) return;
+    scope.querySelectorAll<HTMLCanvasElement>("[data-snow-rest] > canvas, canvas[data-snow-ledge]").forEach((canvas) => {
+      const host = canvas.parentElement!;
+      const flat = "snowLedge" in canvas.dataset;
       const known = titles.find((one) => one.canvas === canvas);
       const box = host.getBoundingClientRect();
-      const same = known && known.text === host.textContent && Math.abs(known.width - box.width) < 0.5 && Math.abs(known.height - box.height) < 0.5;
-      const title = same ? known : build(host, canvas);
+      const same = known && known.text === (flat ? "" : host.textContent) && Math.abs(known.width - box.width) < 0.5 && Math.abs(known.height - box.height) < 0.5;
+      const title = same ? known : (flat ? ledge : build)(host, canvas);
       if (title) next.push(title);
     });
     titles = next;
@@ -132,14 +157,15 @@ export function restOnTitles(colors: () => Colors, throwUp: Throw) {
   };
 
   // Does a flake that fell from one height to another meet a letter there? Then it stays.
-  // `rate`: how many settling flakes pass one px of width in a second.
-  function meets(x: number, from: number, to: number, rate: number): boolean {
+  // `rate`: how many flakes pass one px of width in a second. `rests`: is it one for titles?
+  function meets(x: number, from: number, to: number, rate: number, rests: boolean): boolean {
     for (const one of titles) {
       const at = Math.floor(x - one.x);
-      if (at < 0 || at >= one.letters.length || one.letters[at] < 0 || one.slide) continue;
+      if (rests !== (one.share === RESTING) || at < 0 || at >= one.letters.length || one.letters[at] < 0 || one.slide) continue;
       const surface = one.y + one.letters[at] - one.heights[at];
       if (from > surface || to < surface) continue;
-      add(one, at, Math.min(60, one.full / (rate * one.ink * FULL_AFTER)) * (0.7 + Math.random() * 0.6));
+      if (!rests && Math.random() > ON_LEDGES) return false;
+      add(one, at, Math.min(60, one.full / (rate * one.share * one.ink * FULL_AFTER)) * (0.7 + Math.random() * 0.6));
       return true;
     }
     return false;

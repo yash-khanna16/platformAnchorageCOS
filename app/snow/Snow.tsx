@@ -10,6 +10,8 @@ type Props = {
   highest: number; // px, of the snow at the bottom
   layer: string; // how high it lies over the page
   className: string; // where it falls
+  inside?: boolean; // in a menu, which it fills, instead of over the whole screen
+  soon?: boolean; // no quiet start
   apron?: { layer: string; className: string }; // where a bar lies below the pile, for what slides off
 };
 
@@ -26,7 +28,7 @@ const Tall = ({ layer, children }: { layer: string; children: React.ReactNode })
 
 // Lies over the page and lets every tap through. Without it nothing is missing: if its file can't
 // be loaded, or the device asks for less motion, the page is as always.
-export default function Snow({ on, page, highest, layer, className, apron }: Props) {
+export default function Snow({ on, page, highest, layer, className, inside, soon, apron }: Props) {
   const place = useRef<HTMLDivElement>(null);
   const front = useRef<HTMLDivElement>(null);
   const fall = useRef<Snowfall | null>(null);
@@ -41,7 +43,7 @@ export default function Snow({ on, page, highest, layer, className, apron }: Pro
       } catch (error) {
         console.log(error);
       }
-    }, QUIET_START);
+    }, soon ? 300 : QUIET_START);
     const back = () => document.visibilityState === "visible" && fall.current?.again();
     document.addEventListener("visibilitychange", back);
     return () => {
@@ -51,11 +53,12 @@ export default function Snow({ on, page, highest, layer, className, apron }: Pro
       fall.current?.stop();
       fall.current = null;
     };
-  }, [on, highest]);
+  }, [on, highest, soon]);
 
   useEffect(() => fall.current?.again(), [page]);
 
   if (!on) return null;
+  if (inside) return <div ref={place} aria-hidden="true" className={`pointer-events-none absolute overflow-hidden print:hidden ${layer} ${className}`} />;
   return (
     <>
       <Tall layer={layer}>

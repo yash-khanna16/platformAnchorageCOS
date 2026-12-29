@@ -18,9 +18,10 @@ const MOST_BITS = 110;
 const FEW = 12; // flakes on a device that is slow just now
 
 // Some windows stay in the page while they are closed, only hidden.
-const windowIsOpen = () =>
-  Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], .MuiModal-root, .MuiDrawer-root')).some(
-    (one) => one.getClientRects().length > 0 && getComputedStyle(one).visibility === "visible"
+const WINDOWS = '[role="dialog"], [role="alertdialog"], .MuiModal-root, .MuiDrawer-root';
+const windowIsOpen = (place: HTMLElement) =>
+  Array.from(document.querySelectorAll(WINDOWS)).some(
+    (one) => !one.contains(place) && one.getClientRects().length > 0 && getComputedStyle(one).visibility === "visible"
   );
 
 type Look = { flake: string; crystal: string; top: string; bottom: string; edge: string; cap: { top: string; bottom: string; edge: string } };
@@ -212,7 +213,7 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
     bits.push({ x, y, vx, vy, size: (off ? 4 : 3) + Math.random() * 4.5, life: 1, off });
   }
 
-  const titles = restOnTitles(() => look.cap, (x, y, vx, vy) => throwUp(x - edgeLeft, y - roof, vx, vy));
+  const titles = restOnTitles(place.closest(WINDOWS) ?? document, () => look.cap, (x, y, vx, vy) => throwUp(x - edgeLeft, y - roof, vx, vy));
   let roof = 0; // where the canvas begins on the screen
 
   // Brushes the pile aside, as a finger would. `way` is -1 or 1.
@@ -337,7 +338,7 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
     frames++;
     // Nobody sees it now. Look again in a moment instead of in every frame.
     if (frames % 15 === 1) {
-      frozen = !place.clientWidth || windowIsOpen();
+      frozen = !place.clientWidth || windowIsOpen(place);
       if (frozen) {
         frames = 0;
         return wait(run, 500);
@@ -368,7 +369,7 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
     const lift = scrolled * 1.1; // the page moves up, the flakes are drawn along a little
     if (scrolled || frames % 10 === 0) titles.where();
     if (frames % 20 === 1) titles.look();
-    const rate = (flakes.length * RESTING * 67) / (wide * high); // see meets()
+    const rate = (flakes.length * 67) / (wide * high); // see meets()
     scrolled = 0;
 
     for (let at = flakes.length - 1; at >= 0; at--) {
@@ -394,7 +395,7 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
       if (flake.x < -20) flake.x += wide + 40;
       else if (flake.x > wide + 20) flake.x -= wide + 40;
       const x = flake.x + swing;
-      if (flake.rests && titles.meets(x + edgeLeft, before + roof, flake.y + roof, rate)) {
+      if (titles.meets(x + edgeLeft, before + roof, flake.y + roof, rate, flake.rests)) {
         if (left > 0) send(flake, false);
         else flakes.splice(at, 1);
         continue;

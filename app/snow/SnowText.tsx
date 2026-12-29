@@ -10,3 +10,8 @@ export default function SnowText({ children }: { children: string }) {
     </span>
   );
 }
+
+// Snow on the lower edge of a bar. The bar has to be positioned, and keep 6 px free there.
+export const SnowLedge = ({ className = "" }: { className?: string }) => (
+  <canvas data-snow-ledge="" aria-hidden="true" className={`pointer-events-none absolute bottom-0 left-0 hidden h-2 w-full print:!hidden ${className}`} />
+);
