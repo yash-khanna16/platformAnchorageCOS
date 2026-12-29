@@ -1,6 +1,7 @@
 // Not from "@mui/joy": in a file without "use client" that sends the whole library to the phone, 96 KB.
 import CircularProgress from "@mui/joy/CircularProgress";
 import { Suspense } from "react";
+import GuestSnow from "./GuestSnow";
 import Navbar from "./Navbar";
 import OrderingProvider from "./OrderingProvider";
 
@@ -15,6 +16,7 @@ export default function layout({ children }: Readonly<{ children: React.ReactNod
     >
       <OrderingProvider>
         <div className="font-montserrat text-gray-800">{children}</div>
+        <GuestSnow />
         <Navbar />
       </OrderingProvider>
     </Suspense>

@@ -20,6 +20,7 @@ export type Menu = {
   essentials: Item[];
   offers: { id: string; title: string; text: string }[];
   buffets: Buffet[];
+  snow?: boolean; // the festive look, a switch of the staff
 };
 
 export type Cart = {
