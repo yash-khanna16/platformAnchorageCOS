@@ -1,7 +1,7 @@
 import { Badge, CheckCircle, ErrorOutline, PhotoCamera } from "@mui/icons-material";
 import React, { useEffect, useRef, useState } from "react";
 
-export type Shot = { state: "empty" | "sending" | "failed" | "sent"; file?: File; picture?: Blob };
+export type Shot = { state: "empty" | "sending" | "failed" | "sent"; again?: boolean; file?: File; picture?: Blob };
 
 const box = "flex h-[132px] w-full flex-col overflow-hidden rounded-2xl";
 const middle = `${box} items-center justify-center gap-1 px-2 text-center`;
@@ -38,7 +38,7 @@ export default function PhotoBox({ name, shot, onChoose }: Props) {
         <div role="status" className={`${middle} border border-gray-300`}>
           <span aria-hidden="true" className="mb-1 h-[26px] w-[26px] animate-spin rounded-full border-[3px] border-gray-200 border-t-red-600 motion-reduce:animate-none" />
           <Name>{name}</Name>
-          <span className="text-[13px] leading-[17px] text-gray-600">Sending</span>
+          <span className="text-[13px] leading-[17px] text-gray-600 [text-wrap:balance]">{shot.again ? "Slow internet, trying again" : "Sending"}</span>
         </div>
       )}
       {shot.state === "failed" && (

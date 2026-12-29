@@ -76,6 +76,7 @@ export default function IdStep({ own, room, person, entered, onChange, onGone, o
         await pageIsSeen();
         await new Promise((done) => setTimeout(done, 1500));
         if (turn !== turns.current[side]) throw error; // not wanted any more
+        show({ state: "sending", file, again: true });
         return post();
       });
       if (turn !== turns.current[side]) return;
