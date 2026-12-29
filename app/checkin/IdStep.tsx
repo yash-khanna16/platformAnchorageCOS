@@ -33,6 +33,14 @@ type Props = {
   onFinish: () => Promise<void>;
 };
 
+// A phone that changes networks, gets locked or shows another app breaks off what it sends. So a
+// photo goes out once more by itself, as soon as the page is seen again.
+const pageIsSeen = () =>
+  new Promise<void>((done) => {
+    if (!document.hidden) return done();
+    document.addEventListener("visibilitychange", () => done(), { once: true });
+  });
+
 export default function IdStep({ own, room, person, entered, onChange, onGone, onFinish }: Props) {
   const { kind, photos } = entered;
   const [typing, setTyping] = useState(!person.email || entered.email !== "");
@@ -63,7 +71,14 @@ export default function IdStep({ own, room, person, entered, onChange, onGone, o
     onChange((now) => ({ ...now, photos: { ...now.photos, [side]: undefined } }));
     try {
       const picture = await smaller(file);
-      const answer = await ask<{ ok: true; photo: string } | Refused>(room, `checkin/photo?person=${person.id}`, picture);
+      const post = () => ask<{ ok: true; photo: string } | Refused>(room, `checkin/photo?person=${person.id}`, picture);
+      const answer = await post().catch(async (error) => {
+        await pageIsSeen();
+        await new Promise((done) => setTimeout(done, 1500));
+        if (turn !== turns.current[side]) throw error; // not wanted any more
+        show({ state: "sending", file, again: true });
+        return post();
+      });
       if (turn !== turns.current[side]) return;
       if (answer.ok) {
         show({ state: "sent", picture: picture === file ? undefined : picture });
