@@ -5,9 +5,9 @@
 function behindSafari() {
   const safari = /iPhone.*Version\/(\d+).*Safari/.exec(navigator.userAgent);
   if (!safari || Number(safari[1]) < 26 || innerWidth > innerHeight) return 0;
-  const bars = screen.height - innerHeight; // the clock's strip (44 to 62 px) and the one at the bottom
-  if (bars >= 140 && bars <= 162) return 98;
-  if (bars >= 100 && bars <= 122) return 58;
+  const bars = screen.height - innerHeight; // the clock's strip (44 to 68 px) and the one at the bottom
+  if (bars >= 140 && bars <= 168) return 98;
+  if (bars >= 100 && bars <= 128) return 58;
   return 0;
 }
 
