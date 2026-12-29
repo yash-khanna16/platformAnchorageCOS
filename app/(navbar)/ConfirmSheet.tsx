@@ -138,6 +138,7 @@ export default function ConfirmSheet({ button, onConfirmed, onClose }: Props) {
       await work();
     } catch (error) {
       console.log(error);
+      track.signInFailed("Something went wrong");
       setProblem(OFFLINE);
     }
     setBusy(false);
