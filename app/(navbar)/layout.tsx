@@ -1,4 +1,5 @@
-import { CircularProgress } from "@mui/joy";
+// Not from "@mui/joy": in a file without "use client" that sends the whole library to the phone, 96 KB.
+import CircularProgress from "@mui/joy/CircularProgress";
 import { Suspense } from "react";
 import Navbar from "./Navbar";
 import OrderingProvider from "./OrderingProvider";

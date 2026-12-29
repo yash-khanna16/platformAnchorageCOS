@@ -81,6 +81,15 @@ export type Refused = { ok: false; reason: string; [more: string]: any };
 export const FRONT_DESK = "+91 8287340468";
 export const FRONT_DESK_LINK = "tel:+918287340468";
 
+// The first questions of a page, asked by lib/startMenu.ts. Each answer is good once.
+function takeEarly(room: string, path: string, body?: object | Blob): Promise<Response> | undefined {
+  const early = typeof window === "undefined" ? undefined : window.earlyAnswers;
+  if (!early || body || early.room !== room || !early[path]) return undefined;
+  const answer = early[path];
+  delete early[path];
+  return Date.now() - early.at < 25_000 ? answer : undefined;
+}
+
 // Throws when there is no answer to work with: no internet, or our own failure. Everything a
 // guest can cause comes back as an answer with `ok: false` and a `reason`.
 export async function ask<T>(room: string, path: string, body?: object | Blob): Promise<T> {
@@ -88,13 +97,13 @@ export async function ask<T>(room: string, path: string, body?: object | Blob): 
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), file ? 15_000 + body.size / 30 : 25_000); // a photo gets through at 0.24 Mbit/s
   try {
-    const response = await fetch(`/api/ordering/${path}`, {
+    const response = await (takeEarly(room, path, body) ?? fetch(`/api/ordering/${path}`, {
       method: body ? "POST" : "GET",
       headers: { "Content-Type": file ? body.type : "application/json", room: encodeURIComponent(room) },
       body: file ? body : body && JSON.stringify(body),
       cache: "no-store",
       signal: stop.signal,
-    });
+    }));
     if (!response.ok) throw new Error(`${path}: ${response.status}`);
     return await response.json();
   } finally {

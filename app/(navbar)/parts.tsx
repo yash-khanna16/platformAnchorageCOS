@@ -6,7 +6,7 @@ import {
 import { CircularProgress } from "@mui/joy";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import React from "react";
+import React, { useEffect } from "react";
 import Logo from "../favicon.png";
 import { FRONT_DESK, FRONT_DESK_LINK, Item, Kind, pieces, rupees } from "@/lib/ordering";
 import { pictureOf } from "@/lib/pictures";
@@ -247,12 +247,17 @@ export function CartBar({ kind }: { kind: Kind }) {
   const { baskets, find, link } = useShared();
   const router = useRouter();
   const items = Object.entries(baskets[kind].items);
+  const cart = link("/cart", kind === "essentials" ? "&kind=essentials" : "");
+  const filled = items.length > 0;
+  useEffect(() => {
+    if (filled) router.prefetch(cart); // the cart opens at once
+  }, [filled, router, cart]);
   if (items.length === 0) return null;
   const count = items.reduce((sum, [, qty]) => sum + qty, 0);
   const total = items.reduce((sum, [id, qty]) => sum + (find(id)?.price ?? 0) * qty, 0);
   return (
     <Floating>
-      <button type="button" onClick={() => router.push(link("/cart", kind === "essentials" ? "&kind=essentials" : ""))} className={`${barShape} bg-red-600`}>
+      <button type="button" onClick={() => router.push(cart)} className={`${barShape} bg-red-600`}>
         <span>{pieces(count)} · {rupees(total)}</span>
         <span className="flex shrink-0 items-center gap-2">View cart<ArrowForward sx={{ fontSize: 22 }} /></span>
       </button>
