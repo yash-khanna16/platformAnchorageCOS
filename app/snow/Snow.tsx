@@ -9,12 +9,14 @@ type Props = {
   page: string; // it snows again on every new page
   highest: number; // px, of the snow at the bottom
   className: string; // where it falls
+  apron?: string; // where a bar lies below the pile, for what slides off
 };
 
 // Lies over the page and lets every tap through. Without it nothing is missing: if its file can't
 // be loaded, or the device asks for less motion, the page is as always.
-export default function Snow({ on, page, highest, className }: Props) {
+export default function Snow({ on, page, highest, className, apron }: Props) {
   const place = useRef<HTMLDivElement>(null);
+  const front = useRef<HTMLDivElement>(null);
   const fall = useRef<Snowfall | null>(null);
 
   useEffect(() => {
@@ -23,7 +25,7 @@ export default function Snow({ on, page, highest, className }: Props) {
     const start = setTimeout(async () => {
       try {
         const { letItSnow } = await import("./fall");
-        if (!gone && place.current) fall.current = letItSnow(place.current, highest);
+        if (!gone && place.current) fall.current = letItSnow(place.current, highest, front.current);
       } catch (error) {
         console.log(error);
       }
@@ -41,5 +43,12 @@ export default function Snow({ on, page, highest, className }: Props) {
 
   useEffect(() => fall.current?.again(), [page]);
 
-  return on ? <div ref={place} aria-hidden="true" className={`pointer-events-none fixed overflow-hidden print:hidden ${className}`} /> : null;
+  if (!on) return null;
+  const shape = "pointer-events-none fixed overflow-hidden print:hidden";
+  return (
+    <>
+      <div ref={place} aria-hidden="true" className={`${shape} ${className}`} />
+      {apron && <div ref={front} aria-hidden="true" className={`${shape} ${apron}`} />}
+    </>
+  );
 }
