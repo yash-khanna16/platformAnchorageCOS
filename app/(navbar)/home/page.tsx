@@ -1,4 +1,5 @@
 "use client";
+import SnowText from "@/app/snow/SnowText";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { capital, Dish, greeting, isOpen, Menu, Order, rupees, time } from "@/lib/ordering";
@@ -47,7 +48,7 @@ function Head({ menu }: { menu: Menu | null }) {
     <header className="mx-auto flex max-w-xl items-center gap-2.5 px-4 pb-3 pt-4">
       <Anchorage />
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-lg font-bold leading-6">{menu?.name ? `Hello, ${menu.name}` : greeting()}</h1>
+        <h1 className="truncate text-lg font-bold leading-6"><SnowText>{menu?.name ? `Hello, ${menu.name}` : greeting()}</SnowText></h1>
         {menu && (
           <div className={`flex items-center gap-1.5 text-[13px] font-semibold leading-[18px] ${shut ? "text-amber-800" : "text-green-700"}`}>
             <span className={`h-2 w-2 shrink-0 rounded-full ${shut ? "bg-amber-800" : "bg-green-700"}`} />
@@ -199,7 +200,7 @@ function Screen() {
       <div className="px-4 pt-1.5">
         {showLast && <LastOrderCard menu={menu} />}
         <div className="flex min-h-11 items-center justify-between">
-          <h2 className="text-xl font-bold leading-[26px]">{heading}</h2>
+          <h2 className="text-xl font-bold leading-[26px]"><SnowText>{heading}</SnowText></h2>
           <button
             type="button"
             role="switch"

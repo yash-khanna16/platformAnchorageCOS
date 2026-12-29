@@ -124,7 +124,7 @@ export default function GreenPage({ room, name, view, onOther, onUndo, onOver, o
             className="mb-1 flex min-h-14 w-full items-center justify-center gap-2.5 rounded-full bg-paper px-3 py-2 text-base font-bold leading-[22px] text-paper-ink"
           >
             {/\b(chai|tea)\b/i.test(view.offer!) ? <Chai /> : <LocalOffer className="shrink-0 text-paper-red" />}
-            {view.offer}
+            <span className="min-w-0 break-words">{view.offer}</span>
           </button>
         )}
         {onOther && (

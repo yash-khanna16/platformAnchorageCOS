@@ -1,4 +1,5 @@
 "use client";
+import SnowText from "@/app/snow/SnowText";
 // The building blocks of the guest screens.
 import {
   AccessTime, Add, ArrowBack, ArrowForward, CheckCircle, ErrorOutline, Info, LocalOffer, Phone, Remove, Restaurant, WifiOff,
@@ -47,7 +48,7 @@ export function TopBar({ title, back, pill = <RoomPill />, children }: TopBarPro
         ) : (
           <Anchorage />
         )}
-        <h1 className="flex-1 text-xl font-bold leading-[26px]">{title}</h1>
+        <h1 className="flex-1 text-xl font-bold leading-[26px]"><SnowText>{title}</SnowText></h1>
         {pill}
         {children}
       </div>

@@ -1,11 +1,13 @@
 // Falling snow that piles up at the bottom, slides off when it gets too much, and starts again.
-// Flakes give way to a finger or the mouse, and the pile can be brushed aside. Drawn on two
-// canvases, without any library.
+// Flakes give way to a finger or the mouse, and the pile can be brushed aside. Some of them settle
+// on a few titles, see rest.ts. Drawn on canvases, without any library.
 //
 // It only listens along: no tap, click or scroll is caught or slowed. It falls while somebody uses
 // the page and for a while after, then everything stands still, so a screen that nobody touches
 // does no work for it. again() lets it fall once more. It also stands still while a window is open on top, while its place is
 // hidden, and on a device that can't keep up.
+
+import { RESTING, restOnTitles } from "./rest";
 
 const FALLS_FOR = 120; // seconds after the last tap, key or scroll
 const FULL_AFTER = 40; // seconds until the pile slides off
@@ -21,17 +23,17 @@ const windowIsOpen = () =>
     (one) => one.getClientRects().length > 0 && getComputedStyle(one).visibility === "visible"
   );
 
-type Look = { flake: string; crystal: string; top: string; bottom: string; edge: string };
+type Look = { flake: string; crystal: string; top: string; bottom: string; edge: string; cap: { top: string; bottom: string; edge: string } };
 const LOOKS: Record<"light" | "dark", Look> = {
-  light: { flake: "150, 184, 220", crystal: "128, 166, 208", top: "#e6f0fa", bottom: "#c9def2", edge: "rgba(132, 170, 208, 0.7)" },
-  dark: { flake: "226, 238, 250", crystal: "214, 230, 248", top: "#e4edf7", bottom: "#a3b6cb", edge: "rgba(255, 255, 255, 0.5)" },
+  light: { flake: "150, 184, 220", crystal: "128, 166, 208", top: "#e6f0fa", bottom: "#c9def2", edge: "rgba(132, 170, 208, 0.7)", cap: { top: "#d9e8f7", bottom: "#a9c9e8", edge: "rgba(108, 152, 198, 0.85)" } },
+  dark: { flake: "226, 238, 250", crystal: "214, 230, 248", top: "#e4edf7", bottom: "#a3b6cb", edge: "rgba(255, 255, 255, 0.5)", cap: { top: "#a9cdf2", bottom: "#5f92c8", edge: "rgba(150, 196, 240, 0.7)" } },
 };
 const lookNow = () => LOOKS[document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"];
 const between = (low: number, value: number, high: number) => Math.min(Math.max(value, low), high);
 
 type Flake = {
   x: number; y: number; vx: number; vy: number; size: number; speed: number; alpha: number;
-  sway: number; pace: number; phase: number; turn: number; spin: number; age: number; crystal: boolean;
+  sway: number; pace: number; phase: number; turn: number; spin: number; age: number; crystal: boolean; rests: boolean;
 };
 // Loose snow that is thrown up for a moment. `off` falls past the edge, the rest lies down again.
 type Bit = { x: number; y: number; vx: number; vy: number; size: number; life: number; off: boolean };
@@ -126,6 +128,7 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
     const box = place.getBoundingClientRect();
     edgeLeft = box.left;
     edgeBottom = box.bottom;
+    roof = edgeBottom - Math.max(high, height);
     if (width === wide && height <= high) return;
     const before = heights;
     const newWidth = width !== wide;
@@ -189,6 +192,7 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
       spin: (Math.random() - 0.5) * 0.7,
       age: 0,
       crystal,
+      rests: Math.random() < RESTING,
     }) as Flake;
   }
 
@@ -207,6 +211,9 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
     if (bits.length >= MOST_BITS) return;
     bits.push({ x, y, vx, vy, size: (off ? 4 : 3) + Math.random() * 4.5, life: 1, off });
   }
+
+  const titles = restOnTitles(() => look.cap, (x, y, vx, vy) => throwUp(x - edgeLeft, y - roof, vx, vy));
+  let roof = 0; // where the canvas begins on the screen
 
   // Brushes the pile aside, as a finger would. `way` is -1 or 1.
   function brush(x: number, way: number) {
@@ -359,6 +366,9 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
     const calm = Math.exp(-2.2 * time);
     const touched = performance.now() - hand.at < 140;
     const lift = scrolled * 1.1; // the page moves up, the flakes are drawn along a little
+    if (scrolled || frames % 10 === 0) titles.where();
+    if (frames % 20 === 1) titles.look();
+    const rate = (flakes.length * RESTING * 67) / (wide * high); // see meets()
     scrolled = 0;
 
     for (let at = flakes.length - 1; at >= 0; at--) {
@@ -378,11 +388,17 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
       flake.vx = between(-320, flake.vx * calm, 320);
       flake.vy = between(-320, flake.vy * calm - lift * (0.4 + flake.speed / 90), 320);
       flake.x += flake.vx * time;
+      const before = flake.y;
       flake.y = Math.max(-60, flake.y + (flake.speed + flake.vy) * time);
       flake.turn += (flake.spin + flake.vx * 0.02) * time;
       if (flake.x < -20) flake.x += wide + 40;
       else if (flake.x > wide + 20) flake.x -= wide + 40;
       const x = flake.x + swing;
+      if (flake.rests && titles.meets(x + edgeLeft, before + roof, flake.y + roof, rate)) {
+        if (left > 0) send(flake, false);
+        else flakes.splice(at, 1);
+        continue;
+      }
       if (flake.y > high - heights[column(x)]) {
         if (!slide) land(x, grain * (0.6 + flake.size / 16));
         if (left > 0) send(flake, false);
@@ -428,14 +444,17 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
       if (full > aims.length * 0.85) breakOff();
     }
     slideOn(time);
-    const moves = settle(time);
-    if (moves) drawGround();
+    const grows = settle(time);
+    if (grows) drawGround();
+    const moves = titles.step(time) || grows;
     if (flakes.length || bits.length || slide || moves || clothed) frame = requestAnimationFrame(step);
   }
 
   function again() {
     if (stopped) return;
-    if (tired && tiredTimes < 4 && performance.now() - tiredAt > 15000) { // it may have been one heavy page
+    const since = performance.now() - tiredAt;
+    if (since > 600_000) tiredTimes = 0; // a page may stay open for days
+    if (tired && tiredTimes < 4 && since > 15000) { // it may have been one heavy page
       tired = 0;
       wanted = many();
     }
@@ -472,6 +491,7 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
     hand.y = y;
     hand.at = now;
     if (y > high + 2 || x < 0 || x > wide || Math.abs(dx) < 1) return;
+    titles.brush(clientX, clientY, Math.sign(dx));
     const steps = Math.min(12, Math.ceil(Math.abs(dx) / 14));
     for (let n = 1; n <= steps; n++) {
       const at = from + (dx * n) / steps;
@@ -522,6 +542,7 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
   const theme = new MutationObserver(() => {
     paint();
     drawGround();
+    titles.draw();
   });
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
@@ -535,6 +556,7 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
       clearTimeout(timer);
       sizes.disconnect();
       theme.disconnect();
+      titles.stop();
       window.removeEventListener("pointermove", mouse, only);
       window.removeEventListener("pointerdown", click, only);
       window.removeEventListener("touchmove", finger, only);
