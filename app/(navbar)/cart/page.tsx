@@ -231,7 +231,8 @@ function CartOf({ kind }: { kind: Kind }) {
 
   const closed = food && (cart.phase === "buffet" || cart.phase === "stopped");
   const lines = Object.entries(basket.items).flatMap(([id, qty]) => {
-    const item = find(id) ?? cart.lines.find((line) => line.id === id);
+    // The server's line first, so that its price always belongs to the total below.
+    const item = cart.lines.find((line) => line.id === id) ?? find(id);
     return item ? [{ id, qty, name: item.name, veg: item.veg, price: item.price }] : [];
   });
   // Something from a group that isn't in the cart yet comes first.
