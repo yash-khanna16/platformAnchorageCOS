@@ -31,7 +31,7 @@ export default function PhotoBox({ name, shot, onChoose }: Props) {
         <button type="button" onClick={choose} className={`${middle} border-2 border-dashed border-gray-500 bg-white`}>
           <PhotoCamera sx={{ fontSize: 30 }} className="text-red-600" />
           <Name>{name}</Name>
-          <span className="text-[13px] leading-[17px] text-gray-600 [text-wrap:balance]">Take or choose a photo</span>
+          <span className="text-[13px] leading-[17px] text-gray-600 [text-wrap:balance]">Fill the photo with your ID</span>
         </button>
       )}
       {shot.state === "sending" && (
