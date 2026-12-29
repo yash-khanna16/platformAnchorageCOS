@@ -236,7 +236,7 @@ export function restOnTitles(scope: ParentNode, colors: () => Colors, throwUp: T
         one.heights[at] += rest * ease;
         moves = true;
       }
-      if (!one.slide && one.full && lies > one.full * 0.72) one.slide = { at: 0, way: Math.random() < 0.5 ? 1 : -1 };
+      if (!one.slide && one.full && lies > one.full * 0.6) one.slide = { at: 0, way: Math.random() < 0.5 ? 1 : -1 };
       if (moves) draw(one);
       busy = busy || moves;
     }
