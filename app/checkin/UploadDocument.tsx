@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowBack, Close, CloudUpload, Info, Lock, Shield } from "@mui/icons-material";
 import { CircularProgress, LinearProgress, Option, Select, Snackbar } from "@mui/joy";
 import { secureIcon } from "@/app/assets/icons";
-import { uploadDocument } from "../actions/uploadDocument";
+import "../actions/uploadDocument"; // keeps its address alive for pages that were open before 29 December 2026, 5 pm
+import { sendPhoto } from "./sendPhoto";
 import { checkinGuest } from "../actions/api";
 import { track } from "@/lib/track";
 
@@ -34,6 +35,21 @@ interface UploadDocumentProps {
   selectedBooking: BookingDataType;
 }
 
+// A photo that did not get through: it is kept, so that nobody has to take it again.
+const NotSent = ({ onAgain, onOther }: { onAgain: () => void; onOther: () => void }) => (
+  <div role="alert" className="mb-4 w-full border border-red-600 p-4 rounded-xl">
+    <div className="font-semibold text-red-600">Photo not sent. The internet connection is slow or broke off.</div>
+    <div className="mt-3 flex gap-x-2">
+      <button type="button" onClick={onAgain} className="flex-1 rounded-xl bg-red-500 p-3 font-semibold text-white">
+        Try again
+      </button>
+      <button type="button" onClick={onOther} className="flex-1 rounded-xl border p-3 font-semibold text-slate-600">
+        Other photo
+      </button>
+    </div>
+  </div>
+);
+
 export default function UploadDocument({ step, setStep, room, setSelectedBooking, selectedBooking }: UploadDocumentProps) {
   const [documentType, setDocumentType] = useState<string | null>(null);
   const [uploadedFileFront, setUploadedFileFront] = useState<File | null>(null);
@@ -47,69 +63,72 @@ export default function UploadDocument({ step, setStep, room, setSelectedBooking
   const [message, setMessage] = useState("");
   const [alert, setAlert] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [failedFront, setFailedFront] = useState<File | null>(null);
+  const [failedBack, setFailedBack] = useState<File | null>(null);
+  const [slow, setSlow] = useState(false);
+  const turn = useRef({ front: 0, back: 0 }); // only the last photo of a side counts
 
-  // Handle file selection
-  const handleFileChangeFront = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      try {
-        const file = e.target.files[0];
-        setUploadLoadingFront(true);
-
-        // Create FormData and append file and name
-        const formData = new FormData();
-        formData.append("file", file);
-        formData.append("name", selectedBooking.booking_id + "_" + documentType);
-
-        const res = await uploadDocument(formData);
-        setDocumentURLFront(res);
-        setUploadLoadingFront(false);
-        setAlert(true);
-        setMessage("Doucment Uploaded Successfully!");
-        setUploadedFileFront(file);
-        setFilePreviewFront(URL.createObjectURL(file)); // Generate a preview URL
-      } catch (error) {
-        setUploadLoadingFront(false);
-        setAlert(true);
-        console.log("error: ", error);
-        setMessage("Something went wrong! Please try again later.");
-      }
+  const sendFront = async (file: File) => {
+    const mine = ++turn.current.front;
+    setFailedFront(null);
+    setSlow(false);
+    setUploadLoadingFront(true);
+    try {
+      const url = await sendPhoto(file, selectedBooking.booking_id + "_" + documentType, () => setSlow(true));
+      if (mine !== turn.current.front) return;
+      setDocumentURLFront(url);
+      setAlert(true);
+      setMessage("Document uploaded successfully!");
+      setUploadedFileFront(file);
+      setFilePreviewFront(URL.createObjectURL(file)); // Generate a preview URL
+    } catch (error) {
+      console.log("error: ", error);
+      if (mine !== turn.current.front) return;
+      setFailedFront(file);
     }
+    setUploadLoadingFront(false);
+  };
+
+  const sendBack = async (file: File) => {
+    const mine = ++turn.current.back;
+    setFailedBack(null);
+    setSlow(false);
+    setUploadLoadingBack(true);
+    try {
+      const url = await sendPhoto(file, selectedBooking.booking_id + "_" + documentType + "_back", () => setSlow(true));
+      if (mine !== turn.current.back) return;
+      setDocumentURLBack(url);
+      setAlert(true);
+      setMessage("Document uploaded successfully!");
+      setUploadedFileBack(file);
+      setFilePreviewBack(URL.createObjectURL(file)); // Generate a preview URL
+    } catch (error) {
+      console.log("error: ", error);
+      if (mine !== turn.current.back) return;
+      setFailedBack(file);
+    }
+    setUploadLoadingBack(false);
+  };
+
+  const chosen = (send: (file: File) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // the same photo can be chosen again
+    if (file) send(file);
   };
 
   // Handle file removal
   const handleFileRemoveFront = () => {
+    turn.current.front += 1;
+    setUploadLoadingFront(false);
+    setFailedFront(null);
     setUploadedFileFront(null);
     setFilePreviewFront(null);
     setDocumentURLFront(null);
   };
-  const handleFileChangeBack = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      try {
-        const file = e.target.files[0];
-        setUploadLoadingBack(true);
-
-        // Create FormData and append file and name
-        const formData = new FormData();
-        formData.append("file", file);
-        formData.append("name", selectedBooking.booking_id + "_" + documentType + "_back");
-
-        const res = await uploadDocument(formData);
-        setDocumentURLBack(res);
-        setUploadLoadingBack(false);
-        setAlert(true);
-        setMessage("Doucment Uploaded Successfully!");
-        setUploadedFileBack(file);
-        setFilePreviewBack(URL.createObjectURL(file)); // Generate a preview URL
-      } catch (error) {
-        setUploadLoadingBack(false);
-        setAlert(true);
-        setMessage("Something went wrong! Please try again later.");
-      }
-    }
-  };
-
-  // Handle file removal
   const handleFileRemoveBack = () => {
+    turn.current.back += 1;
+    setUploadLoadingBack(false);
+    setFailedBack(null);
     setUploadedFileBack(null);
     setFilePreviewBack(null);
     setDocumentURLBack(null);
@@ -173,7 +192,10 @@ export default function UploadDocument({ step, setStep, room, setSelectedBooking
                 {!uploadedFileFront && (
                   <>
                     <div className="my-4 font-semibold mx-1">Front Side</div>
-                    {!uploadLoadingFront && (
+                    {failedFront && (
+<NotSent onAgain={() => sendFront(failedFront)} onOther={() => document.getElementById("fileInputFront")?.click()} />
+)}
+{!uploadLoadingFront && !failedFront && (
                       <>
                         <div
                           onClick={() => {
@@ -187,8 +209,9 @@ export default function UploadDocument({ step, setStep, room, setSelectedBooking
                       </>
                     )}
                     {uploadLoadingFront && (
-                      <div className="mt-6 flex justify-center space-x-3 items-center">
+                      <div className="mt-6 mb-4 text-center text-sm text-slate-600">
                         <LinearProgress size="md" />
+                        <div role="status" className="mt-2">{slow ? "Slow connection, trying once more." : "Sending the photo."} Please keep this page open.</div>
                       </div>
                     )}
                   </>
@@ -218,7 +241,10 @@ export default function UploadDocument({ step, setStep, room, setSelectedBooking
                 {!uploadedFileBack && (
                   <>
                     <div className="my-4 font-semibold mx-1">Back Side</div>
-                    {!uploadedFileBack && !uploadLoadingBack && (
+                    {failedBack && (
+<NotSent onAgain={() => sendBack(failedBack)} onOther={() => document.getElementById("fileInputBack")?.click()} />
+)}
+{!uploadedFileBack && !uploadLoadingBack && !failedBack && (
                       <>
                         <div
                           onClick={() => {
@@ -232,8 +258,9 @@ export default function UploadDocument({ step, setStep, room, setSelectedBooking
                       </>
                     )}
                     {uploadLoadingBack && (
-                      <div className="mt-6 flex justify-center space-x-3 items-center">
+                      <div className="mt-6 mb-4 text-center text-sm text-slate-600">
                         <LinearProgress size="md" />
+                        <div role="status" className="mt-2">{slow ? "Slow connection, trying once more." : "Sending the photo."} Please keep this page open.</div>
                       </div>
                     )}
                   </>
@@ -265,7 +292,10 @@ export default function UploadDocument({ step, setStep, room, setSelectedBooking
                 {!uploadedFileFront && (
                   <>
                     <div className="my-4 font-semibold">Document</div>
-                    {!uploadLoadingFront && (
+                    {failedFront && (
+<NotSent onAgain={() => sendFront(failedFront)} onOther={() => document.getElementById("fileInputFront")?.click()} />
+)}
+{!uploadLoadingFront && !failedFront && (
                       <>
                         <div
                           onClick={() => {
@@ -279,8 +309,9 @@ export default function UploadDocument({ step, setStep, room, setSelectedBooking
                       </>
                     )}
                     {uploadLoadingFront && (
-                      <div className="mt-6 flex justify-center space-x-3 items-center">
+                      <div className="mt-6 mb-4 text-center text-sm text-slate-600">
                         <LinearProgress size="md" />
+                        <div role="status" className="mt-2">{slow ? "Slow connection, trying once more." : "Sending the photo."} Please keep this page open.</div>
                       </div>
                     )}
                   </>
@@ -307,8 +338,8 @@ export default function UploadDocument({ step, setStep, room, setSelectedBooking
                 )}
               </>
             )}
-            <input type="file" id="fileInputFront" className="hidden" onChange={handleFileChangeFront} />
-            <input type="file" id="fileInputBack" className="hidden" onChange={handleFileChangeBack} />
+            <input type="file" id="fileInputFront" className="hidden" onChange={chosen(sendFront)} />
+            <input type="file" id="fileInputBack" className="hidden" onChange={chosen(sendBack)} />
             {/* Display uploaded file preview if a file is uploaded */}
 
             <div className=" my-2 text-slate-500 text-xs inline-flex items-center gap-x-1 font-medium">
