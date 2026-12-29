@@ -156,7 +156,7 @@ export function DishRow({ item, kind, closed, where = "Menu" }: { item: Item; ki
 
 // ---- Messages
 
-const signs = { info: Info, food: Restaurant, clock: AccessTime };
+const signs = { info: Info, food: Restaurant, clock: AccessTime, offline: WifiOff };
 type NoticeProps = { sign?: keyof typeof signs; title: string; action?: React.ReactNode; children?: React.ReactNode };
 export const Notice = ({ sign = "info", title, action, children }: NoticeProps) => {
   const Sign = signs[sign];

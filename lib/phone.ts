@@ -1,5 +1,5 @@
 // What stays on the guest's phone: the cart, the last order, the room, the days somebody checked
-// in on it and a random key. No names, no numbers.
+// in on it and a random key. No names, no numbers. On a caretaker's phone it is today's list.
 import type { Kind } from "./ordering";
 
 export type Items = Record<string, number>;
@@ -62,6 +62,10 @@ export function phoneKey() {
   }
   return key;
 }
+
+// A caretaker's list, with the ticks that are not sent yet.
+export const readList = <T>() => read<T>("caretaker-list");
+export const saveList = (list: unknown) => write("caretaker-list", list);
 
 // ---- The cart and the orders
 

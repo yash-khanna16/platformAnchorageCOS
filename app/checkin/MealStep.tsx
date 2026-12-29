@@ -6,12 +6,8 @@ import { Button, CallButton } from "../(navbar)/parts";
 import type { Green, Kind, View } from "@/lib/meals";
 import { ask, capital, Refused } from "@/lib/ordering";
 import { track } from "@/lib/track";
-import { Help, NotMarked, PlateMark, Title } from "./parts";
+import { Help, Middle, NotMarked, PlateMark, Say, Title } from "./parts";
 
-const Say = ({ children }: { children: React.ReactNode }) => <p className="text-base leading-6 text-gray-600 [text-wrap:balance]">{children}</p>;
-const Middle = ({ children }: { children: React.ReactNode }) => (
-  <div className="flex flex-col items-center gap-3 px-8 pb-6 pt-[84px] text-center">{children}</div>
-);
 const Buttons = ({ children }: { children: React.ReactNode }) => <div className="mt-3.5 flex w-full flex-col gap-1.5">{children}</div>;
 
 type Props = {

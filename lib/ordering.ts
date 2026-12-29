@@ -132,6 +132,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 export const time = (at: number) => timeFormat.format(at).toLowerCase();
 export const timeWithSeconds = (at: number) => secondsFormat.format(at).toLowerCase();
+export const isDayOf = (day: string, at: number) => dateFormat.format(Date.parse(day)) === dateFormat.format(at); // "2026-12-29"
 export function dayAndTime(at: number): string {
   const day = dateFormat.format(at);
   const near = [["Today", 0], ["Tomorrow", DAY], ["Yesterday", -DAY]].find(([, shift]) => dateFormat.format(Date.now() + Number(shift)) === day);

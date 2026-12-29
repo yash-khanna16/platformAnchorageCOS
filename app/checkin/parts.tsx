@@ -11,6 +11,11 @@ export function Title({ here, children }: { here?: boolean; children: React.Reac
   return <h2 ref={title} tabIndex={-1} className="break-words text-2xl font-bold leading-[30px] outline-none [text-wrap:balance]">{children}</h2>;
 }
 
+export const Say = ({ children }: { children: React.ReactNode }) => <p className="text-base leading-6 text-gray-600 [text-wrap:balance]">{children}</p>;
+export const Middle = ({ children }: { children: React.ReactNode }) => (
+  <div className="flex flex-col items-center gap-3 px-8 pb-6 pt-[84px] text-center">{children}</div>
+);
+
 export const Help = ({ children }: { children: React.ReactNode }) => <p className="text-sm leading-5 text-gray-600">{children}</p>;
 export const Problem = ({ children }: { children: React.ReactNode }) => <p role="alert" className="break-words text-sm font-semibold leading-5 text-red-700">{children}</p>;
 
@@ -20,11 +25,11 @@ export const NotMarked = () => (
   </Failure>
 );
 
-// On a plate a dot is enough: the word stands beside it.
-export const PlateMark = ({ size, className }: { size: number; className: string }) => (
-  <svg aria-hidden="true" viewBox="0 0 16 16" width={size} height={size} fill="currentColor" className={`shrink-0 ${className}`}>
+// Where the word stands beside it, a dot is enough. `alone` it also has a shape and a name.
+export const PlateMark = ({ size, className, alone }: { size: number; className: string; alone?: "Veg" | "Non-veg" }) => (
+  <svg {...(alone ? { role: "img", "aria-label": alone } : { "aria-hidden": true })} viewBox="0 0 16 16" width={size} height={size} fill="currentColor" className={`shrink-0 ${className}`}>
     <rect x="1" y="1" width="14" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
-    <circle cx="8" cy="8" r="3.4" />
+    {alone === "Non-veg" ? <path d="M8 4.2 12 11.4H4z" /> : <circle cx="8" cy="8" r="3.4" />}
   </svg>
 );
 

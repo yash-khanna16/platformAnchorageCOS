@@ -58,6 +58,7 @@ export const own = {
     "star-off": ["#dbdbdb", "#5c6673"],
     "star-on": ["#b45309", "#e3b341"], // the stars of an order
     nonveg: ["#7c2d12", "#f0a58a"],
+    "on-amber": ["#ffffff", "#2a2110"], // on amber-800, which is light in the dark
     "paper-ink": ["#1f2937", "#1f2937"], // on "paper", which stays white
     "paper-green": ["#15803d", "#15803d"],
     "paper-red": ["#dc2626", "#dc2626"],
