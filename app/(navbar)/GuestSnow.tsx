@@ -11,6 +11,13 @@ export default function GuestSnow() {
   const path = usePathname();
   const shown = path === "/cart" ? "hidden" : "";
   return (
-    <Snow on={menu?.snow === true} page={path} highest={26} className={`inset-x-0 bottom-16 top-0 z-[25] ${shown}`} apron={`inset-x-0 bottom-0 z-[45] h-16 ${shown}`} />
+    <Snow
+      on={menu?.snow === true}
+      page={path}
+      highest={26}
+      layer={`z-[25] ${shown}`}
+      className="inset-x-0 bottom-16 top-[20%]"
+      apron={{ layer: `z-[45] ${shown}`, className: "inset-x-0 bottom-0 h-16" }}
+    />
   );
 }
