@@ -1,65 +1,43 @@
 "use client";
-import { Home, LocalLaundryService, Search, History, AccountCircle, Fastfood, ChecklistRtl, CalendarMonth } from "@mui/icons-material";
-import { usePathname, useSearchParams } from "next/navigation";
-import { useRouter } from "next/navigation";
-import React, { useEffect } from "react";
-import Schedule from "../assets/schedule";
+import { Fastfood, ReceiptLong } from "@mui/icons-material";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import React from "react";
 import Essentials from "../assets/essentials";
+import Schedule from "../assets/schedule";
+import { useShared } from "./OrderingProvider";
 
-function Navbar() {
-  const pathname = usePathname();
-  const path = pathname.split("/")[1];
-  const selected = path === "home" ? 0 : path === "timeline" ? 2 : path==="account"?3:1;
-  const router = useRouter();
-  const searchParams = useSearchParams();
+const tabs = [
+  { title: "Food", path: "/home", icon: <Fastfood sx={{ fontSize: 20 }} /> },
+  { title: "Essentials", path: "/essentials", icon: <Essentials /> },
+  { title: "My stay", path: "/stay", icon: <Schedule /> },
+  { title: "Orders", path: "/orders", icon: <ReceiptLong sx={{ fontSize: 20 }} /> },
+];
 
-  const options = [
-    {
-      icon: <Fastfood className="text-[18px]" sx={{ color: selected === 0 ? "text-red-600" : "#737373" }} />,
-      title: "Food  ",
-      url: "/home",
-    },
-    {
-      icon: <Essentials selected={selected===1} />,
-      title: "Essentials",
-      url: "/essentials",
-    },
-    {
-      icon: <Schedule  selected={selected===2} />,
-      title: "Schedule",
-      url: "/timeline",
-    },
-    {
-      icon: <AccountCircle className="text-[18px]" sx={{ color: selected === 3 ? "text-red-600" : "#737373" }} />,
-      title: "Account",
-      url: "/account",
-    },
-    
-  ];
-
-  const handleNavigation = (url: string) => {
-    const query = searchParams.toString();
-    const newUrl = query ? `${url}?${query}` : url;
-    router.push(newUrl);
-  };
+export default function Navbar() {
+  const path = usePathname();
+  const { link } = useShared();
+  if (path === "/cart") return null; // the order button is there
 
   return (
-    <div className="fixed z-50 font-montserrat justify-center  cursor-pointer h-16 flex  gap-2 bottom-0 w-full  bg-white shadow-inner border-t">
-      {options.map((option, index) => (
-        <div
-          onClick={()=>{handleNavigation(option.url)}}
-          key={index}
-          className={`flex  relative flex-col w-full  justify-center items-center px-4 py-2 gap-1 ${
-            index === selected ? "text-red-600  border-t-red-600" : "text-[#737373]"
-          }`}
-        >
-          {index === selected && <div className="h-1 absolute top-0  rounded-b-full w-[70%] bg-red-500  "></div>}
-          <div className="flex justify-center items-center">{option.icon}</div>
-          <div className={`text-xs font-semibold ${index === selected ? "text-red-600" : "text-[#737373]"}`}>{option.title}</div>
-        </div>
-      ))}
-    </div>
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white font-montserrat">
+      <div className="mx-auto flex h-16 max-w-xl">
+        {tabs.map((tab) => {
+          const here = path === tab.path;
+          return (
+            <Link
+              key={tab.path}
+              href={link(tab.path)}
+              aria-current={here ? "page" : undefined}
+              className={`relative flex flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold ${here ? "text-red-600" : "text-nav"}`}
+            >
+              {here && <span className="absolute top-0 h-1 w-[68px] rounded-b bg-red-600" />}
+              <span className="flex h-5 items-center">{tab.icon}</span>
+              {tab.title}
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
   );
 }
-
-export default Navbar;

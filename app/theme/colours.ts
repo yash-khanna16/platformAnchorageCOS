@@ -56,6 +56,8 @@ export const own = {
     nav: ["#5f6368", "#98a4b0"],
     ink: ["#141414", ink],
     "star-off": ["#dbdbdb", "#5c6673"],
+    "star-on": ["#b45309", "#e3b341"], // the stars of an order
+    nonveg: ["#7c2d12", "#f0a58a"],
   },
   borderColor: {
     offer: ["#f5b5b5", "#6b3338"],

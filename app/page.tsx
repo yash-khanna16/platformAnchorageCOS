@@ -1,13 +1,20 @@
 "use client";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { readRoom } from "@/lib/phone";
 import Logo from "./favicon.png";
 
 // For guests who open the app without the QR in their room.
 export default function Home() {
   const [room, setRoom] = useState("");
   const router = useRouter();
+
+  // The last room on this phone, ready to be changed.
+  useEffect(() => {
+    const known = readRoom();
+    if (known) setRoom((typed) => typed || known);
+  }, []);
 
   return (
     <div className="font-montserrat text-ink">
@@ -18,7 +25,9 @@ export default function Home() {
         className="mt-6 px-4"
         onSubmit={(e) => {
           e.preventDefault();
-          router.push(`/home?room=${room}`);
+          // "Change the room" in the cart comes here, and goes back there.
+          const cart = new URLSearchParams(window.location.search).get("to") === "cart";
+          router.push(`${cart ? "/cart" : "/home"}?room=${encodeURIComponent(room)}`);
         }}
       >
         <div className="font-semibold text-2xl">Welcome to Anchorage!</div>

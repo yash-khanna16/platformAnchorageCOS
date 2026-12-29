@@ -4,11 +4,7 @@
 //
 // Run it where the app's settings are, because it asks the same server the app uses.
 
-import { createRequire } from "node:module";
-const jwt = createRequire(import.meta.url)("jsonwebtoken");
-
 const base = process.argv[2] ?? "http://localhost:3000";
-const { BACKEND_URL, Secret_Key } = process.env;
 let failed = 0;
 
 const check = (name, ok, detail) => {
@@ -21,9 +17,9 @@ const get = async (url, headers = {}) => {
     const text = await res.text();
     let body;
     try { body = JSON.parse(text); } catch { body = null; }
-    return { status: res.status, movedTo: res.headers.get("location") ?? "", text, body };
+    return { status: res.status, text, body };
   } catch (error) {
-    return { status: error.name, movedTo: "", text: "", body: null };
+    return { status: error.name, text: "", body: null };
   }
 };
 
@@ -33,17 +29,13 @@ check("the first page asks for the room number", first.text.includes("Enter your
 const menu = await get(`${base}/home?room=check`);
 check("the menu opens", menu.status === 200, `got ${menu.status}`);
 
-if (!BACKEND_URL || !Secret_Key) {
-  check("the app has its settings", false, "BACKEND_URL or Secret_Key is missing");
-} else {
-  const { status, body } = await get(`${BACKEND_URL}/api/cos/fetchAllItems`, { bookingid: "" });
-  const priced = Array.isArray(body) && body.length > 0 && body.every((item) => typeof item.final_price === "number");
-  check("the server sends final prices", priced, status === 200 ? "release the server part first" : `got ${status}`);
+// Through the app to the server and back, as a guest's phone does it.
+const answer = await get(`${base}/api/ordering/menu`, { room: "check" });
+const priced = answer.body?.dishes?.length > 0 && answer.body.dishes.every((dish) => Number.isInteger(dish.price));
+check("the server sends the new menu", priced, answer.status === 200 ? "no dishes, or no prices" : `got ${answer.status}: release the server part first`);
 
-  const cookie = `customer=${jwt.sign({ room: "check" }, Secret_Key, { expiresIn: "3m" })}`;
-  const back = await get(`${base}/`, { cookie });
-  check("a guest who is logged in goes straight to the menu", back.movedTo.endsWith("/home?room=check"), `got ${back.status}`);
-}
+const orders = await get(`${base}/api/ordering/orders`, { room: "check" });
+check("a stranger sees no orders", orders.body?.reason === "confirm", `got ${orders.status}`);
 
 console.log(failed ? `\n${failed} check(s) failed. Do not swap this container in.` : "\nAll good.");
 process.exit(failed ? 1 : 0);

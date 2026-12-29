@@ -1,4 +1,15 @@
 /** @type {import('next').NextConfig} */
-const nextConfig = {};
+const nextConfig = {
+  // The old names of two pages. Open phones and old emails may still have them.
+  redirects: async () => [
+    { source: "/timeline", destination: "/stay", permanent: false },
+    { source: "/account", destination: "/orders", permanent: false },
+  ],
+  // The pictures don't change often, and guests open the menu on the hotel's Wi-Fi.
+  headers: async () => [
+    { source: "/dishes/:file", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
+    { source: "/podcast.webp", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
+  ],
+};
 
 export default nextConfig;

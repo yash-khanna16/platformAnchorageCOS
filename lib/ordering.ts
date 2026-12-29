@@ -1,0 +1,131 @@
+// The server's answers, and how the screens ask for them.
+export type Kind = "food" | "essentials";
+
+export type Item = { id: string; name: string; text: string; price: number; veg: boolean; group: string; minutes: number };
+export type Dish = Item & {
+  popular: number; // 1 is the most ordered, 0 is not popular
+  orderable: boolean;
+  from: string | null; // when it can be ordered next
+};
+export type Buffet = { name: string; from: string; to: string; days: string };
+export type Phase = "open" | "night" | "buffet" | "stopped";
+export type Menu = {
+  phase: Phase;
+  line: string;
+  buffet: string | null;
+  until: string | null;
+  name: string | null; // the guest's first name, once confirmed
+  dishes: Dish[];
+  essentials: Item[];
+  offers: { id: string; title: string; text: string }[];
+  buffets: Buffet[];
+};
+
+export type Cart = {
+  confirmed: boolean;
+  phase: Phase;
+  line: string | null;
+  buffet: string | null;
+  canOrder: boolean;
+  from: string | null;
+  lines: { id: string; name: string; veg: boolean; price: number; qty: number; total: number }[];
+  out: { id: string; name: string | null; reason: "sold_out" | "later"; from: string | null }[];
+  offers: {
+    id: string;
+    title: string;
+    text: string;
+    state: "applied" | "other" | "add_more" | "add_free" | "not_yet";
+    add?: { id: string; name: string; qty: number };
+  }[];
+  offer: { id: string; title: string; free: { id: string; qty: number }[] } | null;
+  sum: number;
+  saving: number;
+  total: number;
+  minutes: number | null;
+};
+
+export type Order = {
+  id: string;
+  kind: Kind;
+  status: string; // Placed, Accepted or Delivered
+  steps: { placed: number; accepted: number | null; delivered: number | null };
+  ready: number | null;
+  items: { id: string; name: string; qty: number; price: number; veg: boolean }[];
+  note: string;
+  sum: number;
+  saving: number;
+  offer: string | null;
+  fee: number;
+  total: number;
+  stars: number | null;
+};
+
+export type Stay = {
+  name: string | null;
+  room: string;
+  checkin: number;
+  checkout: number;
+  cars: { at: number; from: string; to: string }[];
+};
+
+export type Refused = { ok: false; reason: string; [more: string]: any };
+
+export const FRONT_DESK = "+91 8287340468";
+export const FRONT_DESK_LINK = "tel:+918287340468";
+
+// Throws when there is no answer to work with: no internet, or our own failure. Everything a
+// guest can cause comes back as an answer with `ok: false` and a `reason`.
+export async function ask<T>(room: string, path: string, body?: object): Promise<T> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 25_000);
+  try {
+    const response = await fetch(`/api/ordering/${path}`, {
+      method: body ? "POST" : "GET",
+      headers: { "Content-Type": "application/json", room: encodeURIComponent(room) },
+      body: body && JSON.stringify(body),
+      cache: "no-store",
+      signal: stop.signal,
+    });
+    if (!response.ok) throw new Error(`${path}: ${response.status}`);
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ---- Texts
+
+export const rupees = (amount: number) => `${amount < 0 ? "−" : ""}₹${Math.abs(amount).toLocaleString("en-IN")}`;
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const pieces = (count: number) => `${count} ${count === 1 ? "item" : "items"}`;
+export const listed = (names: string[]) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+
+// Always the time at Anchorage, whatever the phone is set to.
+const india = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", ...options });
+const timeFormat = india({ hour: "numeric", minute: "2-digit", hour12: true });
+const dayFormat = india({ day: "numeric", month: "short" });
+const dateFormat = india({ year: "numeric", month: "numeric", day: "numeric" });
+const hourFormat = india({ hour: "numeric", hourCycle: "h23" });
+const DAY = 24 * 60 * 60 * 1000;
+
+export const time = (at: number) => timeFormat.format(at).toLowerCase();
+export function dayAndTime(at: number): string {
+  const day = dateFormat.format(at);
+  const near = [["Today", 0], ["Tomorrow", DAY], ["Yesterday", -DAY]].find(([, shift]) => dateFormat.format(Date.now() + Number(shift)) === day);
+  return `${near ? near[0] : dayFormat.format(at)}, ${time(at)}`;
+}
+export function greeting(): string {
+  const hour = Number(hourFormat.format(Date.now()));
+  return hour >= 4 && hour < 12 ? "Good morning" : hour >= 12 && hour < 17 ? "Good afternoon" : "Good evening";
+}
+
+// "07:00" and "10:00" become "7 to 10 am".
+export function hours({ from, to, days }: Buffet): string {
+  const [start, end] = [from, to].map((clock) => {
+    const [hour, minute] = clock.split(":").map(Number);
+    return { text: `${hour % 12 || 12}${minute ? `:${clock.slice(3)}` : ""}`, half: hour < 12 ? "am" : "pm" };
+  });
+  const when = days === "weekends" ? ", weekends" : days === "weekdays" ? ", weekdays" : "";
+  return `${start.text}${start.half === end.half ? "" : ` ${start.half}`} to ${end.text} ${end.half}${when}`;
+}

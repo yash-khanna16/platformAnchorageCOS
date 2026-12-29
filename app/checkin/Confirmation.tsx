@@ -1,56 +1,80 @@
-import React from "react";
-import animationData from "@/app/assets/tick.json";
-import Lottie from "lottie-react";
-import { ArrowForward, Lock } from "@mui/icons-material";
+"use client";
+import { ArrowForward, Check, Lock } from "@mui/icons-material";
 import { useRouter } from "next/navigation";
-import { secureIcon } from "@/app/assets/icons";
+import { QRCodeSVG } from "qrcode.react";
+import React, { useEffect, useState } from "react";
+import { Button, Picture } from "../(navbar)/parts";
+import { ask, Menu } from "@/lib/ordering";
+import { forgetBaskets, saveRoom } from "@/lib/phone";
+import { TEA } from "@/lib/pictures";
+import { track } from "@/lib/track";
 import { BookingDataType } from "./page";
-import { sendGAEvent } from "@next/third-parties/google";
 
 export default function Confirmation({ selectedBooking }: { selectedBooking: BookingDataType }) {
   const router = useRouter();
+  const { name, room } = selectedBooking;
+  const [offer, setOffer] = useState<Menu["offers"][number]>();
+  const menuPath = `/home?room=${encodeURIComponent(room)}`;
+
+  useEffect(() => {
+    // Many guests check in on the front desk's phone: nobody should find the last guest's cart.
+    forgetBaskets();
+    saveRoom(room);
+    window.scrollTo(0, 0);
+    ask<Menu>(room, "menu")
+      .then((menu) => setOffer(menu.offers[0]))
+      .catch((error) => console.log(error)); // the page is complete without an offer
+  }, [room]);
+
   return (
-    <div className=" font-montserrat w-screen h-screen bg-white rounded-2xl mx-auto px-8  space-y-8">
-      {/* Success Header */}
-      <div className="text-center space-y-3">
-        <div className=" justify-center gap-3 items-center">
-          <Lottie animationData={animationData} loop={false} className="h-48 w-full scale-125" />
-          <h1 className="text-[28px] -mt-9 font-semibold text-gray-800">Check-In Successful!</h1>
-        </div>
+    <main className="mx-auto flex min-h-screen max-w-md flex-col items-center gap-3.5 px-6 pb-8 pt-[30px] text-center font-montserrat text-gray-800">
+      <span className="flex h-[84px] w-[84px] items-center justify-center rounded-full bg-green-700 text-white">
+        <Check sx={{ fontSize: 52 }} />
+      </span>
+      <h1 className="text-[28px] font-bold leading-[34px]">Check-In Successful!</h1>
+      <div className="w-full">
+        <div className="leading-6 text-gray-600">Thank you,</div>
+        <div className="break-words text-2xl font-bold uppercase leading-8 text-red-600">{name.trim()}</div>
+        <div className="leading-6 text-gray-600">Your room is {room}</div>
       </div>
 
-      {/* Welcome Message */}
-      <div className="text-center space-y-2">
-        <p className="text-gray-600">Thank you,</p>
-        <p className="text-2xl font-semibold text-red-600 uppercase">{selectedBooking.name.trim()}!</p>
-        <p className="text-gray-600">Your check-in is complete</p>
-      </div>
-
-      {/* Coupon Section */}
-      <div className="bg-gradient-to-r from-red-50 to-orange-50 rounded-xl p-6 space-y-3">
-        <p className="text-slate-500 font-medium text-center">Get a free chai on orders over ₹200 with the code below!</p>
-        <div className="bg-white rounded-lg p-3 text-center shadow-sm">
-          <span className="text-2xl font-bold tracking-wider text-red-600">CHECKIN200</span>
+      <div className="flex w-full flex-col gap-3.5 rounded-[20px] border border-offer bg-red-50 p-[18px] text-left">
+        <div className="flex items-center gap-3.5">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[21px] font-bold leading-[27px]">{offer?.title ?? "Order food from your phone"}</h2>
+            <p className="mt-1.5 text-sm leading-[21px]">
+              {offer ? `${offer.text ? `${offer.text.replace(/\.$/, "")}. ` : ""}No code needed.` : "Tea, snacks and meals."}
+            </p>
+          </div>
+          <Picture id={TEA} className="h-[92px] w-[92px] shrink-0 rounded-2xl" />
         </div>
-        <button
+        <div className="flex items-center gap-3.5 rounded-[14px] bg-white p-3">
+          <div className="shrink-0 rounded-lg bg-paper p-1.5">
+            <QRCodeSVG
+              value={`${window.location.origin}${menuPath}&utm_source=check_in_page&utm_medium=qr`}
+              title="Code that opens the menu"
+              size={116}
+              level="M"
+              marginSize={2}
+            />
+          </div>
+          <p className="flex-1 text-[15px] font-semibold leading-[22px]">At the front desk? Scan this with your phone.</p>
+        </div>
+        <Button
           onClick={() => {
-            sendGAEvent("event", "claim-checkin-coupon");
-            router.push(`/home?room=${selectedBooking.room}`);
+            track.tapped("menu button", "Check-in page");
+            router.push(menuPath);
           }}
-          className="w-full bg-red-600 hover:bg-red-700 text-sm text-white font-semibold py-3 px-6 rounded-lg flex items-center justify-center"
         >
-          Tap here to claim your coupon
-          <ArrowForward className="text-xl" />
-        </button>
+          See the menu
+          <ArrowForward sx={{ fontSize: 22 }} />
+        </Button>
       </div>
 
-      {/* Security Note */}
-      <div className="flex items-center justify-center gap-2 font-medium text-xs text-slate-500">
-        {secureIcon}
-        <p>Your document is secure and will be deleted post-verification</p>
+      <div className="flex items-center gap-2 text-left text-[13px] leading-[18px] text-gray-600">
+        <Lock sx={{ fontSize: 18 }} />
+        <span>Your document is secure and will be deleted post-verification</span>
       </div>
-
-      {/* Dashboard Button */}
-    </div>
+    </main>
   );
 }

@@ -4,8 +4,6 @@ import { CircularProgress, LinearProgress, Option, Select, Snackbar } from "@mui
 import { secureIcon } from "@/app/assets/icons";
 import { uploadDocument } from "../actions/uploadDocument";
 import { checkinGuest } from "../actions/api";
-import { createToken } from "../actions/util";
-import { setAuthCustomer } from "../actions/cookie";
 import { track } from "@/lib/track";
 
 type BookingDataType = {
@@ -341,8 +339,6 @@ export default function UploadDocument({ step, setStep, room, setSelectedBooking
                     selectedBooking.name,
                     documentURLBack
                   );
-                  const token = await createToken(selectedBooking, "2h");
-                  setAuthCustomer(token);
                   track.checkedIn();
                   setLoading(false);
                   setStep(step + 1);

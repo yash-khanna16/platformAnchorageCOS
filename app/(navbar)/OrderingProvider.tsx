@@ -1,0 +1,224 @@
+"use client";
+// What all guest screens share: the room, the menu, the cart and the guest's orders.
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ask, Cart, Item, Kind, Menu, Order, Refused } from "@/lib/ordering";
+import {
+  Baskets, emptyBasket, Items, LastOrder, newKey, OpenOrder,
+  readBaskets, readLast, readOpen, readRoom, saveBaskets, saveLast, saveOpen, saveRoom,
+} from "@/lib/phone";
+import { track } from "@/lib/track";
+
+const MAX = 20; // of one dish, as on the server
+const MENU_AGE = 2 * 60 * 1000;
+const ORDERS_AGE = 10 * 1000;
+
+const isOpen = (order: Order) => order.status !== "Delivered";
+
+function useOrdering() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const room = params.get("room")?.trim() ?? "";
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const [menuFailed, setMenuFailed] = useState(false);
+  const [baskets, setBaskets] = useState<Baskets>(readBaskets);
+  const [orders, setOrders] = useState<Order[] | null>(null);
+  const [ordersState, setOrdersState] = useState<"loading" | "confirm" | "failed" | "ready">("loading");
+  const [open, setOpen] = useState<OpenOrder[]>(readOpen);
+  const [last, setLast] = useState<LastOrder | null>(readLast);
+
+  // Inside the app only the room goes along, never the tags of a QR code or an email.
+  const link = useCallback((path: string, more = "") => `${path}?room=${encodeURIComponent(room)}${more}`, [room]);
+
+  // The room is in every QR code and email. Without it: the last room on this phone, or ask.
+  useEffect(() => {
+    if (room) return saveRoom(room);
+    const known = readRoom();
+    router.replace(known ? `${window.location.pathname}?room=${encodeURIComponent(known)}` : "/");
+  }, [room, router]);
+
+  const loadMenu = useCallback(async () => {
+    if (!room) return;
+    setMenuFailed(false);
+    try {
+      setMenu(await ask<Menu>(room, "menu"));
+    } catch (error) {
+      console.log(error);
+      setMenuFailed(true);
+    }
+  }, [room]);
+
+  const remember = useCallback((list: OpenOrder[]) => {
+    setOpen(list);
+    saveOpen(list);
+  }, []);
+
+  const loadOrders = useCallback(async () => {
+    if (!room) return;
+    const asked = Date.now();
+    try {
+      const answer = await ask<{ ok: true; orders: Order[] } | Refused>(room, "orders");
+      if (!answer.ok) {
+        setOrders(null);
+        return setOrdersState("confirm");
+      }
+      setOrders(answer.orders);
+      setOrdersState("ready");
+
+      // An answer that was asked for before an order was placed can't know that order.
+      const saved = readOpen();
+      const gone = (one: OpenOrder) => one.at < asked && !answer.orders.some((order) => order.id === one.id);
+      const next = saved
+        .filter((one) => gone(one) || !answer.orders.some((order) => order.id === one.id && !isOpen(order)))
+        .map((one) => (gone(one) ? { ...one, rejected: true } : one));
+      if (JSON.stringify(next) !== JSON.stringify(saved)) remember(next);
+      if (next.some((one) => one.rejected && one.id === readLast()?.id)) {
+        setLast(null);
+        saveLast(null);
+      }
+    } catch (error) {
+      console.log(error);
+      setOrdersState((state) => (state === "loading" ? "failed" : state)); // later misses: keep what is on the screen
+    }
+  }, [room, remember]);
+
+  useEffect(() => {
+    setMenu(null);
+    loadMenu();
+    loadOrders();
+  }, [loadMenu, loadOrders]);
+
+  // The menu changes with the hours, an open order with every step. Only while someone is looking.
+  const waiting = orders?.some(isOpen) ?? false;
+  useEffect(() => {
+    const look = (work: () => void) => () => document.visibilityState === "visible" && work();
+    const menuTimer = setInterval(look(loadMenu), MENU_AGE);
+    const orderTimer = waiting ? setInterval(look(loadOrders), ORDERS_AGE) : undefined;
+    const back = look(() => {
+      loadMenu();
+      loadOrders();
+    });
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      clearInterval(menuTimer);
+      clearInterval(orderTimer);
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, [loadMenu, loadOrders, waiting]);
+
+  const change = useCallback((kind: Kind, work: (basket: Baskets[Kind]) => Baskets[Kind]) => {
+    setBaskets((before) => {
+      const after = { ...before, [kind]: work(before[kind]) };
+      saveBaskets(after);
+      return after;
+    });
+  }, []);
+
+  // A changed cart is a new order, so it gets a new key.
+  const putAll = useCallback(
+    (kind: Kind, wanted: Items) =>
+      change(kind, (basket) => {
+        const items = { ...basket.items, ...wanted };
+        Object.keys(items).forEach((id) => {
+          if (items[id] < 1) delete items[id];
+          else items[id] = Math.min(items[id], MAX);
+        });
+        return { ...basket, items, key: newKey() };
+      }),
+    [change]
+  );
+  const setNote = useCallback((kind: Kind, note: string) => change(kind, (basket) => ({ ...basket, note })), [change]);
+  const empty = useCallback((kind: Kind) => change(kind, emptyBasket), [change]);
+
+  const find = useCallback(
+    (id: string): Item | undefined => menu?.dishes.find((dish) => dish.id === id) ?? menu?.essentials.find((item) => item.id === id),
+    [menu]
+  );
+
+  // `where` is for Google Analytics: "Menu", "Cart", "Bestsellers in the cart" or "Order again".
+  const add = useCallback(
+    (kind: Kind, item: Item, by: number, where: string) => {
+      const now = baskets[kind].items[item.id] ?? 0;
+      const next = Math.max(0, Math.min(now + by, MAX));
+      if (next === now) return;
+      putAll(kind, { [item.id]: next });
+      if (next > now) track.dishAdded(forGoogle(item), where, next - now);
+      else track.dishRemoved(forGoogle(item), where, now - next);
+    },
+    [baskets, putAll]
+  );
+
+  const orderAgain = useCallback(
+    (kind: Kind, items: Items) => {
+      const wanted: Items = {};
+      Object.entries(items).forEach(([id, qty]) => {
+        const have = baskets[kind].items[id] ?? 0;
+        const item = find(id);
+        if (qty <= have) return;
+        wanted[id] = qty;
+        if (item) track.dishAdded(forGoogle(item), "Order again", qty - have);
+      });
+      putAll(kind, wanted);
+      router.push(link("/cart", kind === "essentials" ? "&kind=essentials" : ""));
+    },
+    [baskets, find, link, putAll, router]
+  );
+
+  const placed = useCallback(
+    (kind: Kind, id: string, cart: Cart) => {
+      remember([...readOpen().filter((one) => !one.rejected), { id, kind, offer: cart.offer?.title ?? null, at: Date.now() }]);
+      if (kind === "food") {
+        const order = { id, items: Object.fromEntries(cart.lines.map((line) => [line.id, line.qty])) };
+        setLast(order);
+        saveLast(order);
+      }
+      empty(kind);
+      loadOrders();
+      loadMenu(); // an offer may be used up now
+    },
+    [empty, loadMenu, loadOrders, remember]
+  );
+
+  // Somebody was confirmed on this phone. An order of whoever used it before is not theirs.
+  const confirmed = useCallback(() => {
+    remember([]);
+    setOrdersState("loading");
+    loadOrders();
+    loadMenu();
+  }, [loadMenu, loadOrders, remember]);
+
+  return useMemo(
+    () => ({
+      room, link, menu, menuFailed, loadMenu, find, baskets, add, putAll, setNote, orderAgain,
+      orders, ordersState, loadOrders, last, placed, confirmed,
+      rejected: open.find((one) => one.rejected) ?? null,
+      forgetRejected: () => remember(readOpen().filter((one) => !one.rejected)),
+    }),
+    [room, link, menu, menuFailed, loadMenu, find, baskets, add, putAll, setNote, orderAgain, orders, ordersState, loadOrders, last, placed, confirmed, open, remember]
+  );
+}
+
+export const forGoogle = (item: Pick<Item, "id" | "name" | "price"> & { group?: string }, qty?: number) => ({
+  item_id: item.id,
+  name: item.name,
+  category: item.group ?? "",
+  final_price: item.price,
+  qty,
+});
+
+const Ordering = createContext<ReturnType<typeof useOrdering> | null>(null);
+
+export function useShared() {
+  const shared = useContext(Ordering);
+  if (!shared) throw new Error("Only inside OrderingProvider");
+  return shared;
+}
+
+export default function OrderingProvider({ children }: { children: React.ReactNode }) {
+  const shared = useOrdering();
+  const path = usePathname();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [path]);
+  return <Ordering.Provider value={shared}>{shared.room ? children : null}</Ordering.Provider>;
+}
