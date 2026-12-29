@@ -1,12 +1,12 @@
 "use client";
 // Online check-in in three steps: the room, the name, then the email and photos of an ID.
 //
-// On the guest's own phone the menu opens by itself afterwards. On the front desk's phone the
-// first step is back, ready for the next guest.
+// The code at the front desk opens this page, on every phone. On the guest's own the menu opens by
+// itself afterwards. On the front desk's the first step is back, ready for the next guest.
 import { useRouter } from "next/navigation";
 import React, { useEffect, useRef, useState } from "react";
 import { ask, Person, Refused } from "@/lib/ordering";
-import { countCheckIn, forgetGuest, isFrontDesk, isShared, readTab, writeTab } from "@/lib/phone";
+import { countCheckIn, forgetGuest, isForManyRooms, isFrontDesk, isShared, readTab, writeTab } from "@/lib/phone";
 import { track } from "@/lib/track";
 import { Good, Pill, TopBar } from "../(navbar)/parts";
 import IdStep from "./IdStep";
@@ -42,15 +42,16 @@ export default function CheckIn() {
   const rewinding = useRef(false);
   const { room, people, person, entered } = progress;
   const step = person ? progress.step : Math.min(progress.step, people.length ? 2 : 1);
+  const alone = own === true && !isShared(); // nobody else checked in on this phone just before
 
   useEffect(() => {
-    // The card at the front desk has a tag, and a button in the app brings the room.
-    const address = new URLSearchParams(window.location.search);
-    setOwn((address.has("utm_source") || address.has("room")) && !isFrontDesk());
+    setOwn(!isFrontDesk());
 
     // Some phones load the page again after the camera. Then the guest goes on where they were.
+    // A button in the app brings the room.
     const saved = stepInHistory() > 1 ? readTab<Progress>(SAVED) : null;
-    setProgress((now) => (saved ? { ...saved, step: stepInHistory() } : { ...now, room: now.room || (address.get("room") ?? "") }));
+    const known = new URLSearchParams(window.location.search).get("room") ?? "";
+    setProgress((now) => (saved ? { ...saved, step: stepInHistory() } : { ...now, room: now.room || known }));
 
     // The phone's own Back button goes one step back, like the arrow on top.
     const back = () => {
@@ -104,7 +105,6 @@ export default function CheckIn() {
 
   async function finish() {
     const { front, back } = entered.photos;
-    const alone = own && !isShared(); // nobody else checked in on this phone just before
     const answer = await ask<{ ok: true } | Refused>(room, "checkin", {
       person: person?.id,
       front,
@@ -115,16 +115,17 @@ export default function CheckIn() {
     if (!answer.ok) return startAgain();
 
     forgetGuest({ cart: !alone });
-    countCheckIn();
+    countCheckIn(room);
     track.checkedIn();
     await rewind();
-    if (own) {
+    if (isFrontDesk() || isForManyRooms()) {
+      setOwn(!isFrontDesk());
+      setProgress(START);
+      setLastIn({ name: person?.name ?? "", room });
+    } else {
       writeTab(SAVED, null);
       writeTab("checked-in", room); // for the green line above the menu
       router.replace(`/home?room=${encodeURIComponent(room)}`);
-    } else {
-      setProgress(START);
-      setLastIn({ name: person?.name ?? "", room });
     }
   }
 
@@ -157,6 +158,7 @@ export default function CheckIn() {
           <NameStep
             people={people}
             onPick={(picked) => {
+              ask(room, "forget", {}).catch(console.log); // whoever is still signed in on this phone
               track.checkInStep("name");
               goOn(3, { person: picked, entered: picked.id === person?.id ? entered : NOTHING });
             }}
@@ -164,7 +166,7 @@ export default function CheckIn() {
         )}
         {step === 3 && person && (
           <IdStep
-            own={own === true}
+            own={alone}
             room={room}
             person={person}
             entered={entered}
