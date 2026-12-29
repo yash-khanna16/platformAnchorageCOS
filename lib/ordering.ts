@@ -73,6 +73,9 @@ export type Stay = {
   cars: { at: number; from: string; to: string }[];
 };
 
+// Somebody who can check in to a room now. The email is partly hidden, or null if there is none.
+export type Person = { id: string; name: string; rank: string; email: string | null };
+
 export type Refused = { ok: false; reason: string; [more: string]: any };
 
 export const FRONT_DESK = "+91 8287340468";
@@ -80,14 +83,15 @@ export const FRONT_DESK_LINK = "tel:+918287340468";
 
 // Throws when there is no answer to work with: no internet, or our own failure. Everything a
 // guest can cause comes back as an answer with `ok: false` and a `reason`.
-export async function ask<T>(room: string, path: string, body?: object): Promise<T> {
+export async function ask<T>(room: string, path: string, body?: object | Blob): Promise<T> {
+  const file = body instanceof Blob;
   const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), 25_000);
+  const timer = setTimeout(() => stop.abort(), file ? 90_000 : 25_000);
   try {
     const response = await fetch(`/api/ordering/${path}`, {
       method: body ? "POST" : "GET",
-      headers: { "Content-Type": "application/json", room: encodeURIComponent(room) },
-      body: body && JSON.stringify(body),
+      headers: { "Content-Type": file ? body.type : "application/json", room: encodeURIComponent(room) },
+      body: file ? body : body && JSON.stringify(body),
       cache: "no-store",
       signal: stop.signal,
     });

@@ -1,11 +1,12 @@
 "use client";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { capital, Dish, greeting, isOpen, Menu, Order, rupees, time } from "@/lib/ordering";
+import { readTab, writeTab } from "@/lib/phone";
 import { track } from "@/lib/track";
 import { forGoogle, useShared } from "../OrderingProvider";
 import { stepName } from "../orders/steps";
 import {
-  Anchorage, Button, CartBar, DidNotLoad, DishRow, FrontDesk, Loading, Notice, Offer, OrderStrip, Page, Plates, RoomPill,
+  Anchorage, Button, CartBar, DidNotLoad, DishRow, FrontDesk, Good, Loading, Notice, Offer, OrderStrip, Page, Plates, RoomPill,
 } from "../parts";
 
 const POPULAR = "Popular";
@@ -17,6 +18,26 @@ function popularOf(menu: Menu): Dish[] {
   if (menu.phase === "night") return menu.dishes.filter((dish) => dish.orderable).sort(byPopular);
   const popular = menu.dishes.filter((dish) => dish.popular > 0).sort(byPopular);
   return popular.length ? popular : menu.dishes.slice(0, 6);
+}
+
+// The check-in leads here. The line is gone once the guest has looked at something else.
+function CheckedIn() {
+  const { room } = useShared();
+  const [shown, setShown] = useState(() => readTab<string>("checked-in") === room);
+  useEffect(() => {
+    const forget = () => writeTab("checked-in", null);
+    const look = () => {
+      if (document.visibilityState !== "hidden") return;
+      forget();
+      setShown(false);
+    };
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      forget();
+    };
+  }, []);
+  return shown ? <Good title={`You're checked in to room ${room}`} /> : null;
 }
 
 function Head({ menu }: { menu: Menu | null }) {
@@ -62,6 +83,15 @@ const stripText = (order: Order) =>
   `${stepName(order)}${order.kind === "food" && order.ready && order.ready > Date.now() ? ` · about ${time(order.ready)}` : ""}`;
 
 export default function Food() {
+  return (
+    <>
+      <CheckedIn />
+      <Screen />
+    </>
+  );
+}
+
+function Screen() {
   const { menu, menuFailed, loadMenu, baskets, orders, rejected, last } = useShared();
   const [group, setGroup] = useState(POPULAR);
   const [vegOnly, setVegOnly] = useState(false);

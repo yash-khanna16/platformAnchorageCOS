@@ -79,12 +79,10 @@ export const track = {
   orderNotAvailable: (dishes: { name: string }[]) =>
     send("order_refused", () => ({ reason: `Not available now: ${dishes.map((dish) => dish.name).join(", ")}` })),
 
-  checkedIn: () =>
-    send("check_in", () => {
-      // Read in Analytics.tsx, to tell the front desk's devices from guests' phones.
-      localStorage.setItem("checkIns", String(Number(localStorage.getItem("checkIns")) + 1));
-      return {};
-    }),
+  // How far guests get with the check-in, and what stops them.
+  checkInStep: (step: "room" | "name" | "photo") => send(`check_in_${step}`),
+  checkInFailed: (reason: string) => send("check_in_failed", () => ({ reason })),
+  checkedIn: () => send("check_in"),
   videoStarted: (title: string) => send("video_start", () => ({ video_title: title })),
   tapped: (type: string, name: string) => send("select_content", () => ({ content_type: type, content_id: name })),
 };

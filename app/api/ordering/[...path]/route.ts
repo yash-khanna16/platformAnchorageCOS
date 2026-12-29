@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
 
 const COOKIE = "guest";
 const COOKIE_PATH = "/api/ordering";
-const READS = ["menu", "orders", "stay"];
-const WRITES = ["cart", "order", "confirm", "code", "code/check", "rate"];
+const READS = ["menu", "orders", "stay", "checkin"];
+const WRITES = ["cart", "order", "confirm", "code", "code/check", "rate", "checkin"];
 
 async function pass(req: NextRequest, path: string, body?: string) {
   let answer: any;
@@ -45,6 +45,8 @@ async function pass(req: NextRequest, path: string, body?: string) {
       maxAge: 60 * 24 * 60 * 60, // the server ends it with the stay
     });
   }
+  // Somebody checked in who is not signed in here: the guest before has to be signed out.
+  if (path === "checkin" && answer.ok && !token) reply.cookies.set(COOKIE, "", { path: COOKIE_PATH, maxAge: 0 });
   return reply;
 }
 

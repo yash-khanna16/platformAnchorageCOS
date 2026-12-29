@@ -1,7 +1,7 @@
 "use client";
 // The building blocks of the guest screens.
 import {
-  AccessTime, Add, ArrowBack, ArrowForward, ErrorOutline, Info, LocalOffer, Phone, Remove, Restaurant, WifiOff,
+  AccessTime, Add, ArrowBack, ArrowForward, CheckCircle, ErrorOutline, Info, LocalOffer, Phone, Remove, Restaurant, WifiOff,
 } from "@mui/icons-material";
 import { CircularProgress } from "@mui/joy";
 import Image from "next/image";
@@ -20,28 +20,35 @@ export const Page = ({ children, className = "" }: { children: React.ReactNode; 
   </main>
 );
 
-export const RoomPill = () => (
-  <div className="max-w-[45%] shrink-0 truncate rounded-2xl border border-red-600 px-2.5 py-1.5 text-sm font-semibold leading-[18px] text-red-600">
-    Room: {useShared().room}
+export const Pill = ({ grey, children }: { grey?: boolean; children: React.ReactNode }) => (
+  <div className={`max-w-[45%] shrink-0 truncate rounded-2xl border px-2.5 py-1.5 text-sm font-semibold leading-[18px] ${grey ? "border-gray-300 text-gray-600" : "border-red-600 text-red-600"}`}>
+    {children}
   </div>
 );
+export const RoomPill = () => <Pill>Room: {useShared().room}</Pill>;
 
 export const Anchorage = () => <Image src={Logo} alt="Anchorage" width={36} height={36} className="h-9 w-9 shrink-0 object-contain" />;
 
-export function TopBar({ title, back, children }: { title: string; back?: string; children?: React.ReactNode }) {
+type TopBarProps = { title: string; back?: string | (() => void); pill?: React.ReactNode; children?: React.ReactNode };
+export function TopBar({ title, back, pill = <RoomPill />, children }: TopBarProps) {
   const router = useRouter();
   return (
     <header className="sticky top-0 z-30 border-b border-gray-200 bg-white">
       <div className="mx-auto flex h-16 max-w-xl items-center gap-2.5 px-4">
         {back ? (
-          <button type="button" aria-label="Back" onClick={() => router.push(back)} className="-ml-2.5 -mr-1 flex h-11 w-11 items-center justify-center text-gray-800">
+          <button
+            type="button"
+            aria-label="Back"
+            onClick={() => (typeof back === "string" ? router.push(back) : back())}
+            className="-ml-2.5 -mr-1 flex h-11 w-11 items-center justify-center text-gray-800"
+          >
             <ArrowBack />
           </button>
         ) : (
           <Anchorage />
         )}
         <h1 className="flex-1 text-xl font-bold leading-[26px]">{title}</h1>
-        <RoomPill />
+        {pill}
         {children}
       </div>
     </header>
@@ -169,6 +176,19 @@ export const Failure = ({ title, children }: { title: string; children: React.Re
     <div className="flex-1">
       <h2 className="text-base font-bold leading-[22px]">{title}</h2>
       <p className="mt-0.5 text-sm leading-5">{children}</p>
+    </div>
+  </div>
+);
+
+// A green line across the top of the page.
+export const Good = ({ title, children }: { title: string; children?: React.ReactNode }) => (
+  <div role="status" className="bg-green-700 text-white">
+    <div className="mx-auto flex min-h-14 max-w-xl items-center gap-3 px-4 py-3">
+      <CheckCircle sx={{ fontSize: 26 }} />
+      <div className="min-w-0 flex-1">
+        <div className="break-words text-[17px] font-bold leading-[22px]">{title}</div>
+        {children && <div className="text-sm leading-5">{children}</div>}
+      </div>
     </div>
   </div>
 );

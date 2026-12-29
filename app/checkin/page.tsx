@@ -1,138 +1,173 @@
 "use client";
-import Logo from "../favicon.png";
-import Image from "next/image";
-import EnterRoomNo from "./EnterRoomNo";
-import { useState, useEffect } from "react";
-import SelectGuestDetails from "./SelectGuestDetails";
-import { ArrowBack } from "@mui/icons-material";
-import { LinearProgress } from "@mui/joy";
-import UploadDocument from "./UploadDocument";
-import Confirmation from "./Confirmation";
-import { allBookingData } from "@/app/actions/api";
+// Online check-in in three steps: the room, the name, then the email and photos of an ID.
+//
+// On the guest's own phone the menu opens by itself afterwards. On the front desk's phone the
+// first step is back, ready for the next guest.
+import { useRouter } from "next/navigation";
+import React, { useEffect, useRef, useState } from "react";
+import { ask, Person, Refused } from "@/lib/ordering";
+import { countCheckIn, forgetGuest, isFrontDesk, isShared, readTab, writeTab } from "@/lib/phone";
+import { track } from "@/lib/track";
+import { Good, Pill, TopBar } from "../(navbar)/parts";
+import IdStep from "./IdStep";
+import NameStep from "./NameStep";
+import { Steps } from "./parts";
+import RoomStep from "./RoomStep";
 
-export type BookingDataType = {
-  booking_id: string;
-  checkin: string;
-  checkout: string;
-  guest_email: string;
-  meal_veg: number;
-  meal_non_veg: number;
-  remarks: string;
-  additional_info: string;
-  room: string;
-  breakfast: number;
-  document_url: string;
-  name: string;
-  phone: string;
-  company: string;
-  vessel: string;
-  rank: string;
-  id: string;
+export type Side = "front" | "back";
+export type Entered = {
+  email: string; // what the guest typed, not the one we know
+  kind: string | null;
+  photos: Partial<Record<Side, string>>; // their names in the storage
 };
+type Progress = { step: number; room: string; people: Person[]; person: Person | null; entered: Entered };
+const NOTHING: Entered = { email: "", kind: null, photos: {} };
+const START: Progress = { step: 1, room: "", people: [], person: null, entered: NOTHING };
 
-export default function Page() {
-  const [step, setStep] = useState<number>(1);
-  const [room, setRoom] = useState("");
-  const [bookingData, setBookingData] = useState<BookingDataType[]>([]);
-  const [selectedBooking, setSelectedBooking] = useState<BookingDataType>({
-    booking_id: "",
-    checkin: "",
-    checkout: "",
-    guest_email: "",
-    meal_veg: 0,
-    meal_non_veg: 0,
-    remarks: "",
-    additional_info: "",
-    room: "",
-    breakfast: 0,
-    document_url: "",
-    name: "",
-    phone: "",
-    company: "",
-    vessel: "",
-    rank: "",
-    id: "",
-  });
+const SAVED = "check-in";
+const stepInHistory = () => window.history.state?.step ?? 1;
 
-  useEffect(()=>{
-    console.log(selectedBooking)
-  },[selectedBooking])
+export default function CheckIn() {
+  const router = useRouter();
+  const [own, setOwn] = useState<boolean | null>(null); // the guest's own phone, or the front desk's
+  const [progress, setProgress] = useState(START);
+  const [notice, setNotice] = useState("");
+  const [lastIn, setLastIn] = useState<{ name: string; room: string } | null>(null);
+  const rewinding = useRef(false);
+  const { room, people, person, entered } = progress;
+  const step = person ? progress.step : Math.min(progress.step, people.length ? 2 : 1);
 
-  const [loading, setLoading] = useState(false);
   useEffect(() => {
-    const getGuestData = async () => {
-      const guestData: BookingDataType[] = await allBookingData(room);
-      const transformedData: BookingDataType[] = guestData.map((data: BookingDataType) => {
-        if(data.guest_email.includes('@chotahaathi.com')){
-          data.guest_email="";
-        }
-        return {
-          ...data,
-          checkin: data.checkin.split("T")[0],
-          checkout: data.checkout.split("T")[0],
-          
-        };
-      });
-      setBookingData(transformedData);
-      setLoading(false);
+    // The card at the front desk has a tag, and a button in the app brings the room.
+    const address = new URLSearchParams(window.location.search);
+    setOwn((address.has("utm_source") || address.has("room")) && !isFrontDesk());
+
+    // Some phones load the page again after the camera. Then the guest goes on where they were.
+    const saved = stepInHistory() > 1 ? readTab<Progress>(SAVED) : null;
+    setProgress((now) => (saved ? { ...saved, step: stepInHistory() } : { ...now, room: now.room || (address.get("room") ?? "") }));
+
+    // The phone's own Back button goes one step back, like the arrow on top.
+    const back = () => {
+      if (!rewinding.current) setProgress((now) => ({ ...now, step: stepInHistory() }));
     };
-    if (room !== "" && step == 2) {
-      setLoading(true);
-      getGuestData();
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+
+  useEffect(() => {
+    if (own !== null) writeTab(SAVED, progress);
+  }, [own, progress]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
+  useEffect(() => {
+    if (step === 3 && own) router.prefetch(`/home?room=${encodeURIComponent(room)}`); // the menu opens at once
+  }, [step, own, room, router]);
+
+  useEffect(() => {
+    if (!lastIn) return;
+    const timer = setTimeout(() => setLastIn(null), 60_000);
+    return () => clearTimeout(timer);
+  }, [lastIn]);
+
+  function goOn(to: number, more: Partial<Progress>) {
+    window.history.pushState({ ...window.history.state, step: to }, "");
+    setProgress((now) => ({ ...now, ...more, step: to }));
+  }
+
+  // To the first step in the browser's history, so that Back does not lead into the others again.
+  async function rewind() {
+    const steps = stepInHistory() - 1;
+    if (steps === 0) return;
+    rewinding.current = true;
+    await new Promise<unknown>((done) => {
+      window.addEventListener("popstate", done, { once: true });
+      setTimeout(done, 1000);
+      window.history.go(-steps);
+    });
+    rewinding.current = false;
+  }
+
+  async function startAgain() {
+    await rewind();
+    setProgress({ ...START, room });
+    setNotice(`${person?.name} is not waiting to check in any more. Ask the front desk.`);
+    track.checkInFailed("Not waiting any more");
+  }
+
+  async function finish() {
+    const { front, back } = entered.photos;
+    const alone = own && !isShared(); // nobody else checked in on this phone just before
+    const answer = await ask<{ ok: true } | Refused>(room, "checkin", {
+      person: person?.id,
+      front,
+      back,
+      email: entered.email.trim(),
+      signIn: alone,
+    });
+    if (!answer.ok) return startAgain();
+
+    forgetGuest({ cart: !alone });
+    countCheckIn();
+    track.checkedIn();
+    await rewind();
+    if (own) {
+      writeTab(SAVED, null);
+      writeTab("checked-in", room); // for the green line above the menu
+      router.replace(`/home?room=${encodeURIComponent(room)}`);
+    } else {
+      setProgress(START);
+      setLastIn({ name: person?.name ?? "", room });
     }
-  }, [room, step]);
-  const stepNames = ["Check in", "Who's checking in?", "Upload Documents", "Confirmation"];
-  const steps = 3;
-  return step < 4 ? (
-    <>
-      <div className="font-montserrat text-ink">
-        <div className="header font-semibold w-full pb-10 border-b p-4 h-12 text-xl">
-          <div className="inline  ">
-            {step === 1 || step === 4 ? (
-              <Image
-                alt="Anchorage"
-                src={Logo.src}
-                height={30}
-                width={30}
-                className="mr-4 inline"
-              />
-            ) : (
-              <span
-                onClick={() => {
-                  setStep(step - 1);
-                }}
-              >
-                <ArrowBack className="mr-4" />
-              </span>
-            )}
-            {stepNames[step - 1]}
-          </div>
-        </div>
-        {step < 4 && (
-          <div className="mt-6 mx-4">
-            <LinearProgress size="lg" color="danger" determinate value={(step / steps) * 100} />
-            <div className="my-3 font-medium text-red-600">
-              Step {step} of {steps}
-            </div>
-          </div>
-        )}
-        {step === 1 && <EnterRoomNo step={step} room={room} setRoom={setRoom} setStep={setStep} />}
-        {step === 2 && (
-          <SelectGuestDetails
-            step={step}
-            setStep={setStep}
+  }
+
+  const back = step > 1 ? () => window.history.back() : undefined;
+  const pill = step > 1 ? <Pill>Room: {room}</Pill> : own === false ? <Pill grey>Front desk</Pill> : null;
+
+  return (
+    <div className="min-h-screen font-montserrat text-gray-800">
+      {lastIn && <Good title={`${lastIn.name} is checked in`}>Room {lastIn.room}</Good>}
+      <TopBar title="Check in" back={back} pill={pill} />
+      <main className="mx-auto max-w-xl">
+        <Steps now={step} />
+        {step === 1 && (
+          <RoomStep
+            own={own === true}
             room={room}
-            bookingData={bookingData}
-            loading={loading}
-            setSelectedBooking={setSelectedBooking}
-            selectedBooking={selectedBooking}
+            notice={notice}
+            onType={(typed) => {
+              setNotice("");
+              setLastIn(null);
+              setProgress((now) => ({ ...now, room: typed }));
+            }}
+            onFound={(found) => {
+              track.checkInStep("room");
+              goOn(2, { room: room.trim(), people: found });
+            }}
           />
         )}
-        {step === 3 && <UploadDocument step={step} room={room} setStep={setStep} setSelectedBooking={setSelectedBooking}
-            selectedBooking={selectedBooking} />}
-      </div>
-    </>
-  ) : (
-    <Confirmation selectedBooking={selectedBooking} />
+        {step === 2 && (
+          <NameStep
+            people={people}
+            onPick={(picked) => {
+              track.checkInStep("name");
+              goOn(3, { person: picked, entered: picked.id === person?.id ? entered : NOTHING });
+            }}
+          />
+        )}
+        {step === 3 && person && (
+          <IdStep
+            own={own === true}
+            room={room}
+            person={person}
+            entered={entered}
+            onChange={(work) => setProgress((now) => ({ ...now, entered: work(now.entered) }))}
+            onGone={startAgain}
+            onFinish={finish}
+          />
+        )}
+      </main>
+    </div>
   );
 }

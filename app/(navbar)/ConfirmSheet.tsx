@@ -316,7 +316,7 @@ export default function ConfirmSheet({ button, onConfirmed, onClose }: Props) {
       <>
         <Title>You can order after <span className="whitespace-nowrap">check-in</span></Title>
         <Text>Your stay in room {room} has not started yet.</Text>
-        <Button onClick={() => router.push("/checkin")}>Check in</Button>
+        <Button onClick={() => router.push(`/checkin?room=${encodeURIComponent(room)}`)}>Check in</Button>
         <CallButton look="line" low />
       </>
     ),
