@@ -9,8 +9,11 @@ export const dynamic = "force-dynamic";
 
 const COOKIE = "guest";
 const COOKIE_PATH = "/api/ordering";
-const READS = ["menu", "orders", "stay", "checkin"];
-const WRITES = ["cart", "order", "confirm", "code", "code/check", "rate", "checkin"];
+const READS = ["menu", "orders", "stay", "checkin", "meal"];
+const WRITES = [
+  "cart", "order", "confirm", "code", "code/check", "rate", "checkin",
+  "meal/came", "meal/undo", "meal/ask", "meal/answer", "meal/stop",
+];
 
 async function pass(req: NextRequest, path: string, body?: string) {
   let answer: any;

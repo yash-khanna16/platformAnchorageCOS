@@ -157,7 +157,8 @@ export function DishRow({ item, kind, closed, where = "Menu" }: { item: Item; ki
 // ---- Messages
 
 const signs = { info: Info, food: Restaurant, clock: AccessTime };
-export const Notice = ({ sign = "info", title, children }: { sign?: keyof typeof signs; title: string; children?: React.ReactNode }) => {
+type NoticeProps = { sign?: keyof typeof signs; title: string; action?: React.ReactNode; children?: React.ReactNode };
+export const Notice = ({ sign = "info", title, action, children }: NoticeProps) => {
   const Sign = signs[sign];
   return (
     <div role="status" className="flex items-start gap-3 rounded-2xl border border-notice bg-notice p-3.5">
@@ -165,6 +166,7 @@ export const Notice = ({ sign = "info", title, children }: { sign?: keyof typeof
       <div className="min-w-0 flex-1">
         <h2 className="break-words text-base font-bold leading-[22px]">{title}</h2>
         {children && <p className="mt-0.5 text-sm leading-5">{children}</p>}
+        {action && <div className="mt-3">{action}</div>}
       </div>
     </div>
   );

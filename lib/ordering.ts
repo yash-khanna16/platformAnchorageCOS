@@ -13,6 +13,7 @@ export type Menu = {
   phase: Phase;
   line: string;
   buffet: string | null; // the one being served now, also when food can be ordered beside it
+  meal?: string | null; // the one a guest can mark at this buffet
   until: string | null;
   name: string | null; // the guest's first name, once confirmed
   dishes: Dish[];
@@ -78,6 +79,7 @@ export type Person = { id: string; name: string; rank: string; email: string | n
 
 export type Refused = { ok: false; reason: string; [more: string]: any };
 
+export const HOUSE = "Anchorage";
 export const FRONT_DESK = "+91 8287340468";
 export const FRONT_DESK_LINK = "tel:+918287340468";
 
@@ -92,10 +94,10 @@ function takeEarly(room: string, path: string, body?: object | Blob): Promise<Re
 
 // Throws when there is no answer to work with: no internet, or our own failure. Everything a
 // guest can cause comes back as an answer with `ok: false` and a `reason`.
-export async function ask<T>(room: string, path: string, body?: object | Blob): Promise<T> {
+export async function ask<T>(room: string, path: string, body?: object | Blob, limit = 25_000): Promise<T> {
   const file = body instanceof Blob;
   const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), file ? 15_000 + body.size / 30 : 25_000); // a photo gets through at 0.24 Mbit/s
+  const timer = setTimeout(() => stop.abort(), file ? 15_000 + body.size / 30 : limit); // a photo gets through at 0.24 Mbit/s
   try {
     const response = await (takeEarly(room, path, body) ?? fetch(`/api/ordering/${path}`, {
       method: body ? "POST" : "GET",
@@ -122,12 +124,14 @@ export const listed = (names: string[]) =>
 // Always the time at Anchorage, whatever the phone is set to.
 const india = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", ...options });
 const timeFormat = india({ hour: "numeric", minute: "2-digit", hour12: true });
+const secondsFormat = india({ hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true });
 const dayFormat = india({ day: "numeric", month: "short" });
 const dateFormat = india({ year: "numeric", month: "numeric", day: "numeric" });
 const hourFormat = india({ hour: "numeric", hourCycle: "h23" });
 const DAY = 24 * 60 * 60 * 1000;
 
 export const time = (at: number) => timeFormat.format(at).toLowerCase();
+export const timeWithSeconds = (at: number) => secondsFormat.format(at).toLowerCase();
 export function dayAndTime(at: number): string {
   const day = dateFormat.format(at);
   const near = [["Today", 0], ["Tomorrow", DAY], ["Yesterday", -DAY]].find(([, shift]) => dateFormat.format(Date.now() + Number(shift)) === day);

@@ -1,5 +1,6 @@
-// The building blocks of the check-in.
+// The building blocks of the check-in and of the meals.
 import React, { useEffect, useRef } from "react";
+import { Failure } from "../(navbar)/parts";
 
 // `here` moves a screen reader along to the next step.
 export function Title({ here, children }: { here?: boolean; children: React.ReactNode }) {
@@ -7,11 +8,25 @@ export function Title({ here, children }: { here?: boolean; children: React.Reac
   useEffect(() => {
     if (here) title.current?.focus({ preventScroll: true });
   }, [here]);
-  return <h2 ref={title} tabIndex={-1} className="break-words text-2xl font-bold leading-[30px] outline-none">{children}</h2>;
+  return <h2 ref={title} tabIndex={-1} className="break-words text-2xl font-bold leading-[30px] outline-none [text-wrap:balance]">{children}</h2>;
 }
 
 export const Help = ({ children }: { children: React.ReactNode }) => <p className="text-sm leading-5 text-gray-600">{children}</p>;
 export const Problem = ({ children }: { children: React.ReactNode }) => <p role="alert" className="break-words text-sm font-semibold leading-5 text-red-700">{children}</p>;
+
+export const NotMarked = () => (
+  <Failure title="Not marked yet">
+    {navigator.onLine ? "That did not work." : "No internet."} Try again, or tell the staff your room and name.
+  </Failure>
+);
+
+// On a plate a dot is enough: the word stands beside it.
+export const PlateMark = ({ size, className }: { size: number; className: string }) => (
+  <svg aria-hidden="true" viewBox="0 0 16 16" width={size} height={size} fill="currentColor" className={`shrink-0 ${className}`}>
+    <rect x="1" y="1" width="14" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+    <circle cx="8" cy="8" r="3.4" />
+  </svg>
+);
 
 export const Steps = ({ now }: { now: number }) => (
   <div className="px-5 pt-4">

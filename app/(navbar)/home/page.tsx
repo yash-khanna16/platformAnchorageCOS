@@ -1,7 +1,8 @@
 "use client";
+import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { capital, Dish, greeting, isOpen, Menu, Order, rupees, time } from "@/lib/ordering";
-import { readTab, writeTab } from "@/lib/phone";
+import { isFrontDesk, readTab, writeTab } from "@/lib/phone";
 import { track } from "@/lib/track";
 import { forGoogle, useShared } from "../OrderingProvider";
 import { stepName } from "../orders/steps";
@@ -79,6 +80,29 @@ function LastOrderCard({ menu }: { menu: Menu }) {
   );
 }
 
+// Marks the meal without scanning the card at the buffet.
+function AtBuffet() {
+  const { link } = useShared();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const address = link("/checkin", "&at=buffet");
+  useEffect(() => router.prefetch(address), [router, address]); // the page opens at once
+  return (
+    <Button
+      low
+      busy={busy}
+      className="!min-h-11"
+      onClick={() => {
+        setBusy(true);
+        track.tapped("menu button", "I'm at the buffet");
+        router.push(address);
+      }}
+    >
+      I&apos;m at the buffet
+    </Button>
+  );
+}
+
 const stripText = (order: Order) =>
   `${stepName(order)}${order.kind === "food" && order.ready && order.ready > Date.now() ? ` · about ${time(order.ready)}` : ""}`;
 
@@ -128,18 +152,19 @@ function Screen() {
   const shown = inGroup.filter((dish) => !vegOnly || dish.veg);
   const heading = chosen !== POPULAR ? capital(chosen) : shut ? "Popular" : menu.phase === "night" ? "Ready to order" : "Popular now";
   const offer = menu.offers[0];
+  const atBuffet = menu.meal && !isFrontDesk() && <AtBuffet />;
 
   return (
     <Page className="pb-40">
       <Head menu={menu} />
       <div className="flex flex-col gap-3 px-4 pb-3">
         {menu.phase === "buffet" && (
-          <Notice sign="food" title={`${menu.buffet} is served now`}>
+          <Notice sign="food" title={`${menu.buffet} is served now`} action={atBuffet}>
             Join the buffet.{menu.until && ` You can order here again from ${menu.until}.`}
           </Notice>
         )}
         {!shut && menu.buffet && (
-          <Notice sign="food" title={`${menu.buffet} is served now`}>Join the buffet or order here.</Notice>
+          <Notice sign="food" title={`${menu.buffet} is served now`} action={atBuffet}>Join the buffet or order here.</Notice>
         )}
         {menu.phase === "stopped" && (
           <Notice title="Ordering is closed right now">

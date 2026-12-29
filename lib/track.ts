@@ -83,6 +83,12 @@ export const track = {
   checkInStep: (step: "room" | "name" | "photo") => send(`check_in_${step}`),
   checkInFailed: (reason: string) => send("check_in_failed", () => ({ reason })),
   checkedIn: () => send("check_in"),
+
+  // The same at the buffet. `meal` is "dinner", for example.
+  mealMarked: (meal: string) => send("meal_marked", () => ({ meal })),
+  mealAsked: (meal: string) => send("meal_asked", () => ({ meal })), // not on the list, so the front desk was asked
+  mealFailed: (reason: string) => send("meal_failed", () => ({ reason })),
+
   videoStarted: (title: string) => send("video_start", () => ({ video_title: title })),
   tapped: (type: string, name: string) => send("select_content", () => ({ content_type: type, content_id: name })),
 };

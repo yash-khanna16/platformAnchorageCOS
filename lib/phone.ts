@@ -1,5 +1,5 @@
-// What stays on the guest's phone: the cart, the last order, the room and the days somebody
-// checked in on it. No names, no numbers.
+// What stays on the guest's phone: the cart, the last order, the room, the days somebody checked
+// in on it and a random key. No names, no numbers.
 import type { Kind } from "./ordering";
 
 export type Items = Record<string, number>;
@@ -51,9 +51,20 @@ export const countCheckIn = () => write(CHECK_INS, [...checkIns(), Date.now()].s
 export const isFrontDesk = () => checkInsWithin(30 * DAY) >= 5;
 export const isShared = () => checkInsWithin(DAY) > 0; // somebody else checked in here just before
 
+export const newKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+// So that the server knows at the buffet that it is the same phone again.
+let key = "";
+export function phoneKey() {
+  if (!key) {
+    key = read<string>("phone-key") ?? newKey();
+    write("phone-key", key);
+  }
+  return key;
+}
+
 // ---- The cart and the orders
 
-export const newKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 export const emptyBasket = (): Basket => ({ items: {}, note: "", key: newKey() });
 
 export function readBaskets(): Baskets {

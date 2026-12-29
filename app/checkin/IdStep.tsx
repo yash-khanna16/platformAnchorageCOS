@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Button, Failure } from "../(navbar)/parts";
 import { ask, Person, Refused } from "@/lib/ordering";
 import { track } from "@/lib/track";
-import type { Entered, Side } from "./page";
+import type { Entered, Side } from "./CheckIn";
 import { field, Help, Problem, Title } from "./parts";
 import PhotoBox, { Shot } from "./PhotoBox";
 import { smaller } from "./smaller";

@@ -49,7 +49,7 @@ export const own = {
     page: ["#ffffff", page],
     shell: ["#f5f6fb", page], // behind cards: cart, order, my stay
     notice: ["#fff7e6", "#2a2110"], // sold out, buffet hours
-    paper: ["#ffffff", "#ffffff"], // stays white: behind a QR code, the knob of a switch
+    paper: ["#ffffff", "#ffffff"], // stays white: behind a QR code, the knob of a switch, on the green page
     "close-hover": ["#f3eded", "#2a323e"],
   },
   textColor: {
@@ -58,6 +58,9 @@ export const own = {
     "star-off": ["#dbdbdb", "#5c6673"],
     "star-on": ["#b45309", "#e3b341"], // the stars of an order
     nonveg: ["#7c2d12", "#f0a58a"],
+    "paper-ink": ["#1f2937", "#1f2937"], // on "paper", which stays white
+    "paper-green": ["#15803d", "#15803d"],
+    "paper-red": ["#dc2626", "#dc2626"],
   },
   borderColor: {
     offer: ["#f5b5b5", "#6b3338"],
