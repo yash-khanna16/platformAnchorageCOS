@@ -5,7 +5,7 @@ import { QRCodeSVG } from "qrcode.react";
 import React, { useEffect, useState } from "react";
 import { Button, Picture } from "../(navbar)/parts";
 import { ask, Menu } from "@/lib/ordering";
-import { forgetBaskets, saveRoom } from "@/lib/phone";
+import { forgetBaskets, saveOpen, saveRoom } from "@/lib/phone";
 import { TEA } from "@/lib/pictures";
 import { track } from "@/lib/track";
 import { BookingDataType } from "./page";
@@ -17,11 +17,14 @@ export default function Confirmation({ selectedBooking }: { selectedBooking: Boo
   const menuPath = `/home?room=${encodeURIComponent(room)}`;
 
   useEffect(() => {
-    // Many guests check in on the front desk's phone: nobody should find the last guest's cart.
+    // Many guests check in on the front desk's phone: nobody should find the last guest's cart
+    // or orders, or order in the name of a room mate.
     forgetBaskets();
+    saveOpen([]);
     saveRoom(room);
     window.scrollTo(0, 0);
-    ask<Menu>(room, "menu")
+    ask(room, "forget", {})
+      .then(() => ask<Menu>(room, "menu"))
       .then((menu) => setOffer(menu.offers[0]))
       .catch((error) => console.log(error)); // the page is complete without an offer
   }, [room]);

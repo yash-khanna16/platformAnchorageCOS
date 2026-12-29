@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 const COOKIE = "guest";
+const COOKIE_PATH = "/api/ordering";
 const READS = ["menu", "orders", "stay"];
 const WRITES = ["cart", "order", "confirm", "code", "code/check", "rate"];
 
@@ -40,7 +41,7 @@ async function pass(req: NextRequest, path: string, body?: string) {
       httpOnly: true,
       secure: true,
       sameSite: "lax",
-      path: "/api/ordering",
+      path: COOKIE_PATH,
       maxAge: 60 * 24 * 60 * 60, // the server ends it with the stay
     });
   }
@@ -57,5 +58,10 @@ export async function GET(req: NextRequest, { params }: Params) {
 
 export async function POST(req: NextRequest, { params }: Params) {
   const path = params.path.join("/");
+  if (path === "forget") {
+    const reply = NextResponse.json({ ok: true });
+    reply.cookies.set(COOKIE, "", { path: COOKIE_PATH, maxAge: 0 });
+    return reply;
+  }
   return WRITES.includes(path) ? pass(req, path, await req.text()) : unknown();
 }
