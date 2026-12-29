@@ -171,10 +171,15 @@ function CartOf({ kind }: { kind: Kind }) {
           loadMenu();
         } else if (next.out.length === 0) {
           track.orderRefused("The total changed");
-          const lost = cart.offer && next.offer?.id !== cart.offer.id;
+          const other = next.offer?.id !== cart.offer?.id;
           setMessage(() => (total: number) => ({
             title: `Your new total is ${rupees(total)}`,
-            text: lost ? `“${cart.offer!.title}” can't be used for this order.` : "A price changed while you were ordering. Please check your cart.",
+            text:
+              other && next.offer && next.total < cart.total // one that only this guest has
+                ? `Your offer “${next.offer.title}” is applied.`
+                : other && cart.offer
+                  ? `“${cart.offer.title}” can't be used for this order.`
+                  : "A price changed while you were ordering. Please check your cart.",
           }));
           loadMenu();
         }
