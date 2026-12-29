@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { capital, Dish, greeting, isOpen, Menu, Order, rupees, time } from "@/lib/ordering";
-import { isFrontDesk, readTab, writeTab } from "@/lib/phone";
+import { readTab, writeTab } from "@/lib/phone";
 import { track } from "@/lib/track";
 import { forGoogle, useShared } from "../OrderingProvider";
 import { stepName } from "../orders/steps";
@@ -152,7 +152,7 @@ function Screen() {
   const shown = inGroup.filter((dish) => !vegOnly || dish.veg);
   const heading = chosen !== POPULAR ? capital(chosen) : shut ? "Popular" : menu.phase === "night" ? "Ready to order" : "Popular now";
   const offer = menu.offers[0];
-  const atBuffet = menu.meal && !isFrontDesk() && <AtBuffet />;
+  const atBuffet = menu.meal && <AtBuffet />;
 
   return (
     <Page className="pb-40">

@@ -2,10 +2,9 @@
 // still counts.
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
+import { COOKIE, forget } from "../../meals/caretakerCookie";
 
 export const dynamic = "force-dynamic";
-
-const COOKIE = "caretaker";
 
 async function pass(path: string, body?: string) {
   try {
@@ -17,8 +16,7 @@ async function pass(path: string, body?: string) {
       signal: AbortSignal.timeout(20_000),
     });
     const reply = NextResponse.json(await response.json(), { status: response.status, headers: { "Cache-Control": "no-store" } });
-    // Then this is an ordinary phone again, also at the front desk's code.
-    if (response.status === 401) reply.cookies.set(COOKIE, "", { path: "/", maxAge: 0 });
+    if (response.status === 401) forget(reply); // then this is an ordinary phone again, also at the front desk's code
     return reply;
   } catch (error) {
     console.error(`meals/${path} did not reach the server:`, error);

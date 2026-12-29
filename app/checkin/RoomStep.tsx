@@ -40,7 +40,7 @@ export default function RoomStep({ own, room, notice, meals, start, onType, onFo
     setState("busy");
     try {
       const { people, eating } = await ask<Found>(room.trim(), "checkin");
-      const found = { people, eating: own && eating ? eating : null };
+      const found = { people, eating: own || people.length === 0 ? eating : null };
       if (people.length || eatersOf(people, found.eating).length) return onFound(found);
       setMealIsOn(found.eating !== null);
       setState("nobody");

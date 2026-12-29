@@ -7,7 +7,8 @@
 // ready for the next guest.
 //
 // During a meal a guest's own phone offers the meal as well: the name, then a green page to show at
-// the counter.
+// the counter. The front desk's phone does so when nobody in the room has to check in any more. A
+// guest who checked in several colleagues on their own phone is taken for the desk.
 import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Asked, Eater, eatersOf, Eating, Green, Kind, Meals, send, View, viewOf } from "@/lib/meals";
@@ -52,8 +53,12 @@ const START: Progress = {
 const SAVED = "check-in";
 const stepInHistory = () => window.history.state?.step ?? 1;
 
-// `tagged`: opened with the code on a card, or by a button in the app.
-export default function CheckIn({ tagged, meals: atFirst }: { tagged: boolean; meals: Meals | null }) {
+type Props = {
+  caretaker: boolean; // this phone has a caretaker's link
+  meals: Meals | null;
+};
+
+export default function CheckIn({ caretaker, meals: atFirst }: Props) {
   const router = useRouter();
   const [own, setOwn] = useState<boolean | null>(null); // the guest's own phone, or the front desk's
   const [meals, setMeals] = useState(atFirst);
@@ -71,14 +76,16 @@ export default function CheckIn({ tagged, meals: atFirst }: { tagged: boolean; m
 
   useEffect(() => {
     const desk = isFrontDesk();
-    setOwn(tagged && !desk);
+    // Not on the front desk's phone, where somebody may have tried the link.
+    if (caretaker && !desk) return window.location.replace("/meals");
+    setOwn(!desk);
 
     // Some phones load the page again after the camera. Then the guest goes on where they were.
     const saved = stepInHistory() > 1 ? readTab<Progress>(SAVED) : null;
     const address = new URLSearchParams(window.location.search);
     const known = address.get("room") ?? (atFirst?.now && !desk && readRoom()) ?? "";
     setProgress((now) => (saved ? { ...START, ...saved, step: stepInHistory() } : { ...now, room: now.room || known || "" }));
-    setFromMenu(!saved && !desk && address.get("at") === "buffet");
+    setFromMenu(!saved && address.get("at") === "buffet");
 
     // The phone's own Back button goes one step back, like the arrow on top.
     const back = () => {
@@ -108,8 +115,8 @@ export default function CheckIn({ tagged, meals: atFirst }: { tagged: boolean; m
 
   // The first step can stay open from one meal to the next.
   const loadMeals = useCallback(() => {
-    if (tagged && !document.hidden && stepInHistory() === 1) ask<Meals>("", "meal").then(setMeals).catch(console.log);
-  }, [tagged]);
+    if (!document.hidden && stepInHistory() === 1) ask<Meals>("", "meal").then(setMeals).catch(console.log);
+  }, []);
   useEffect(() => {
     document.addEventListener("visibilitychange", loadMeals);
     return () => document.removeEventListener("visibilitychange", loadMeals);
@@ -146,6 +153,10 @@ export default function CheckIn({ tagged, meals: atFirst }: { tagged: boolean; m
     writeTab(SAVED, null);
     router.replace(`/home?room=${encodeURIComponent(room)}`);
   }
+  async function nextGuest() {
+    await rewind();
+    setProgress(START);
+  }
 
   // ---- Check-in
 
@@ -173,8 +184,7 @@ export default function CheckIn({ tagged, meals: atFirst }: { tagged: boolean; m
       writeTab("checked-in", room); // for the green line above the menu
       return openMenu();
     }
-    await rewind();
-    setProgress(START);
+    await nextGuest();
     setLastIn({ name: person?.name ?? "", room });
   }
 
@@ -245,12 +255,14 @@ export default function CheckIn({ tagged, meals: atFirst }: { tagged: boolean; m
         view={view}
         onOther={eaters.length > 1 ? goBack : undefined}
         onUndo={() => undo(eater)}
-        onOver={openMenu}
+        onOver={own ? openMenu : nextGuest}
       />
     );
   }
 
-  const offered = own === false ? null : meals; // the front desk's phone only checks in
+  if (caretaker && own === null) return null; // on its way to the list
+
+  const offered = own === false ? null : meals;
   const title =
     step === 1 ? (offered?.now ? HOUSE : "Check in")
     : step === 2 ? (eaters.length === 0 ? "Check in" : people.length ? HOUSE : capital(meal))
