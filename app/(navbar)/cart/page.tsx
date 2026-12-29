@@ -388,7 +388,17 @@ function CartOf({ kind }: { kind: Kind }) {
         </div>
       </div>
 
-      {asking && <ConfirmSheet button={toPlace} onClose={() => setAsking(false)} onConfirmed={async () => { await place(true); setAsking(false); }} />}
+      {asking && (
+        <ConfirmSheet
+          button={toPlace}
+          onClose={() => setAsking(false)}
+          onConfirmed={async () => {
+            setCart((now) => now && { ...now, confirmed: true }); // "Try again" need not ask once more
+            await place(true);
+            setAsking(false);
+          }}
+        />
+      )}
     </>
   );
 }
