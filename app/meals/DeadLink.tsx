@@ -1,11 +1,20 @@
-// Stands in for the page of the staff logins until both are joined.
+"use client";
+import { LinkOff } from "@mui/icons-material";
+import React from "react";
 import { TopBar } from "../(navbar)/parts";
+import { Middle, Say, Title } from "../checkin/parts";
 
 export default function DeadLink() {
   return (
     <div className="min-h-screen font-montserrat text-gray-800">
-      <TopBar title="Anchorage" pill={null} />
-      <h2 className="px-8 pt-[84px] text-center text-2xl font-bold leading-[30px]">This link doesn&apos;t work any more</h2>
+      <TopBar title="Today's meals" pill={null} />
+      <main>
+        <Middle>
+          <LinkOff sx={{ fontSize: 48 }} className="text-gray-600" />
+          <Title>This link no longer works</Title>
+          <Say>Ask your manager for a new one.</Say>
+        </Middle>
+      </main>
     </div>
   );
 }

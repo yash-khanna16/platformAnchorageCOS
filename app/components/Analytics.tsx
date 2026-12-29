@@ -1,3 +1,5 @@
+"use client";
+import { usePathname } from "next/navigation";
 import Script from "next/script";
 
 const GOOGLE_ID = "G-QSS2JV53GT";
@@ -32,6 +34,7 @@ gtag("config", "${GOOGLE_ID}");
 `;
 
 export default function Analytics() {
+  if (usePathname().startsWith("/meals")) return null; // caretakers are not guests
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: start }} />
