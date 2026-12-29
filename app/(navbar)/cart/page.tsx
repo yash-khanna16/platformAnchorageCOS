@@ -372,7 +372,7 @@ function CartOf({ kind }: { kind: Kind }) {
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white font-montserrat">
         <div className="mx-auto flex max-w-xl flex-col gap-2.5 px-4 pb-5 pt-3">
-          {(closed || (food && cart.minutes)) && (
+          {(closed || (food && !!cart.minutes)) && (
             <div className="flex items-center justify-center gap-1.5 text-sm font-semibold leading-[18px] text-gray-600">
               <AccessTime sx={{ fontSize: 18 }} />
               {closed ? cart.line : `Ready in about ${cart.minutes} minutes`}
