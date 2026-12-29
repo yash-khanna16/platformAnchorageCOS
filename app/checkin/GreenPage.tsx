@@ -103,7 +103,7 @@ export default function GreenPage({ room, name, view, onOther, onUndo, onOver }:
         {problem && <p role="alert" className="pb-1 text-base font-semibold leading-6">{problem}</p>}
         {onOther && (
           <button type="button" onClick={onOther} className="flex min-h-[54px] w-full items-center justify-center rounded-full border border-current px-4 text-base font-bold">
-            Someone else from room {room}
+            {`Someone else from room\u00a0${room}`}
           </button>
         )}
         {age < UNDO && (

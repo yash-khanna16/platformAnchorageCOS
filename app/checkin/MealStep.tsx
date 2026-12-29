@@ -44,7 +44,7 @@ export default function MealStep({ room, meal, name, view, onChoose, onAnswer, o
         <AccessTime sx={{ fontSize: 64 }} className="mb-1 text-amber-800" />
         <Title here>Already marked at {view.at.replace(" ", "\u00a0")}</Title>
         <Say>{name} has had {view.meal} today.</Say>
-        {onOther && <Buttons><Button onClick={onOther}>Someone else from room {room}</Button></Buttons>}
+        {onOther && <Buttons><Button onClick={onOther}>{`Someone else from room\u00a0${room}`}</Button></Buttons>}
         <div className="mt-3.5"><Help>Wasn&apos;t you? Ask the front desk.</Help></div>
         <CallButton />
       </Middle>

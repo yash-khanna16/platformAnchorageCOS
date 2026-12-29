@@ -42,6 +42,14 @@ const checkIn = await get(`${base}/checkin`);
 check("the check-in opens", checkIn.text.includes("Your room number"), `got ${checkIn.status}`);
 const waiting = await get(`${base}/api/ordering/checkin`, { room: "check" });
 check("the server knows who waits to check in", waiting.body?.people?.length === 0, `got ${waiting.status}: release the server part first`);
+
+// The meals: which one is on, or the next one. And the card's page opens with them.
+const meals = await get(`${base}/api/ordering/meal`);
+check("the server knows which meal is on", !!meals.body && "now" in meals.body && "next" in meals.body, `got ${meals.status}: release the server part first`);
+check("nobody has a meal in a room that does not exist", !waiting.body?.eating?.people?.length, "somebody is listed");
+const card = await get(`${base}/checkin?utm_source=front_desk_card&utm_medium=qr`);
+check("the card at the buffet opens", card.text.includes("Your room number"), `got ${card.status}`);
+
 const photo = await fetch(`${base}/api/ordering/checkin/photo?person=check`, { method: "POST", headers: { "content-type": "image/jpeg", room: "check" }, body: "x" }).then((res) => res.json()).catch(() => null);
 check("a photo from a stranger is refused", photo?.reason === "gone", JSON.stringify(photo));
 
