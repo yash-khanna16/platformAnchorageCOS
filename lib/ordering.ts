@@ -86,7 +86,7 @@ export const FRONT_DESK_LINK = "tel:+918287340468";
 export async function ask<T>(room: string, path: string, body?: object | Blob): Promise<T> {
   const file = body instanceof Blob;
   const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), file ? 90_000 : 25_000);
+  const timer = setTimeout(() => stop.abort(), file ? 15_000 + body.size / 30 : 25_000); // a photo gets through at 0.24 Mbit/s
   try {
     const response = await fetch(`/api/ordering/${path}`, {
       method: body ? "POST" : "GET",
