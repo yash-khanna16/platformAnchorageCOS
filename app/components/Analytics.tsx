@@ -1,5 +1,7 @@
 import Script from "next/script";
 
+const GOOGLE_ID = "G-QSS2JV53GT";
+
 // Google's own snippet, plus what it has to know before it counts the visit:
 // - the stay rating link holds the booking id, which must not reach Google
 // - the QR codes in the rooms have no campaign tag, so their visits would be nameless
@@ -23,14 +25,14 @@ window.gtag = function () { dataLayer.push(arguments); };
   gtag("set", known);
 })();
 gtag("js", new Date());
-gtag("config", "G-5XLZK2PKC8");
+gtag("config", "${GOOGLE_ID}");
 `;
 
 export default function Analytics() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: start }} />
-      <Script src="https://www.googletagmanager.com/gtag/js?id=G-5XLZK2PKC8" />
+      <Script src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ID}`} />
     </>
   );
 }
