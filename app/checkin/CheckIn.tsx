@@ -67,6 +67,7 @@ export default function CheckIn({ caretaker, meals: atFirst }: Props) {
   const [notice, setNotice] = useState("");
   const [lastIn, setLastIn] = useState<{ name: string; room: string } | null>(null);
   const rewinding = useRef(false);
+  const signingOut = useRef<AbortController>();
   const latest = useRef(progress);
   latest.current = progress;
   const { room, people, eating, person, entered, eater, view } = progress;
@@ -167,7 +168,16 @@ export default function CheckIn({ caretaker, meals: atFirst }: Props) {
     return startAgain(`${person?.name} is not waiting to check in any more. Ask the front desk.`);
   }
 
+  // Whoever is still signed in on this phone. The check-in has the last word: an answer that comes
+  // after it on a slow line would sign the new guest out again, so finish() breaks it off.
+  function signOut() {
+    signingOut.current?.abort();
+    signingOut.current = new AbortController();
+    fetch("/api/ordering/forget", { method: "POST", signal: signingOut.current.signal }).catch(console.log);
+  }
+
   async function finish() {
+    signingOut.current?.abort();
     const { front, back } = entered.photos;
     const answer = await ask<{ ok: true } | Refused>(room, "checkin", {
       person: person?.id,
@@ -303,7 +313,7 @@ export default function CheckIn({ caretaker, meals: atFirst }: Props) {
             eaters={eaters}
             meal={meal}
             onCheckIn={(picked) => {
-              ask(room, "forget", {}).catch(console.log); // whoever is still signed in on this phone
+              signOut();
               if (eaters.length) track.checkInStep("room");
               track.checkInStep("name");
               goOn(3, { person: picked, eater: null, entered: picked.id === person?.id ? entered : NOTHING });
