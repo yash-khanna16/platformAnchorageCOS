@@ -62,6 +62,7 @@ export const own = {
     "paper-ink": ["#1f2937", "#1f2937"], // on "paper", which stays white
     "paper-green": ["#15803d", "#15803d"],
     "paper-red": ["#dc2626", "#dc2626"],
+    "paper-chai": ["#92400e", "#92400e"],
   },
   borderColor: {
     offer: ["#f5b5b5", "#6b3338"],

@@ -11,7 +11,7 @@ export type Eater = { id: string; name: string; planned: boolean; came: string |
 export type Eating = { meal: string; people: Eater[] };
 export type Kind = "veg" | "nonveg";
 
-export type Green = { ok: true; meal: string; veg: number; nonveg: number; ago: number };
+export type Green = { ok: true; meal: string; veg: number; nonveg: number; ago: number; offer?: string }; // offer: a free dish this guest can still order
 export type Asked = { ok: true; id: string };
 
 // What the guest sees after the names.
@@ -20,13 +20,13 @@ export type View =
   | { name: "asking"; id: string }
   | { name: "refused" }
   | { name: "already"; meal: string; at: string }
-  | { name: "green"; meal: string; veg: number; nonveg: number; since: number };
+  | { name: "green"; meal: string; veg: number; nonveg: number; since: number; offer?: string };
 
 export function viewOf(answer: Green | Asked | Refused): View {
   if (answer.ok) {
     if ("id" in answer) return { name: "asking", id: answer.id };
-    const { meal, veg, nonveg, ago } = answer;
-    return { name: "green", meal, veg, nonveg, since: Date.now() - ago };
+    const { meal, veg, nonveg, ago, offer } = answer;
+    return { name: "green", meal, veg, nonveg, since: Date.now() - ago, offer };
   }
   if (answer.reason === "already") return { name: "already", meal: answer.meal, at: answer.at };
   return { name: answer.reason === "not_planned" ? "choose" : "refused" };
