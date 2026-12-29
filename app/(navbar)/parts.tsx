@@ -1,12 +1,12 @@
 "use client";
 // The building blocks of the guest screens.
 import {
-  AccessTime, Add, ArrowBack, ArrowForward, ErrorOutline, Info, LocalOffer, Phone, Remove, Restaurant, WifiOff,
+  AccessTime, Add, ArrowBack, ArrowForward, CheckCircle, ErrorOutline, Info, LocalOffer, Phone, Remove, Restaurant, WifiOff,
 } from "@mui/icons-material";
 import { CircularProgress } from "@mui/joy";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import React from "react";
+import React, { useEffect } from "react";
 import Logo from "../favicon.png";
 import { FRONT_DESK, FRONT_DESK_LINK, Item, Kind, pieces, rupees } from "@/lib/ordering";
 import { pictureOf } from "@/lib/pictures";
@@ -20,28 +20,35 @@ export const Page = ({ children, className = "" }: { children: React.ReactNode; 
   </main>
 );
 
-export const RoomPill = () => (
-  <div className="max-w-[45%] shrink-0 truncate rounded-2xl border border-red-600 px-2.5 py-1.5 text-sm font-semibold leading-[18px] text-red-600">
-    Room: {useShared().room}
+export const Pill = ({ grey, children }: { grey?: boolean; children: React.ReactNode }) => (
+  <div className={`max-w-[45%] shrink-0 truncate rounded-2xl border px-2.5 py-1.5 text-sm font-semibold leading-[18px] ${grey ? "border-gray-300 text-gray-600" : "border-red-600 text-red-600"}`}>
+    {children}
   </div>
 );
+export const RoomPill = () => <Pill>Room: {useShared().room}</Pill>;
 
 export const Anchorage = () => <Image src={Logo} alt="Anchorage" width={36} height={36} className="h-9 w-9 shrink-0 object-contain" />;
 
-export function TopBar({ title, back, children }: { title: string; back?: string; children?: React.ReactNode }) {
+type TopBarProps = { title: string; back?: string | (() => void); pill?: React.ReactNode; children?: React.ReactNode };
+export function TopBar({ title, back, pill = <RoomPill />, children }: TopBarProps) {
   const router = useRouter();
   return (
     <header className="sticky top-0 z-30 border-b border-gray-200 bg-white">
       <div className="mx-auto flex h-16 max-w-xl items-center gap-2.5 px-4">
         {back ? (
-          <button type="button" aria-label="Back" onClick={() => router.push(back)} className="-ml-2.5 -mr-1 flex h-11 w-11 items-center justify-center text-gray-800">
+          <button
+            type="button"
+            aria-label="Back"
+            onClick={() => (typeof back === "string" ? router.push(back) : back())}
+            className="-ml-2.5 -mr-1 flex h-11 w-11 items-center justify-center text-gray-800"
+          >
             <ArrowBack />
           </button>
         ) : (
           <Anchorage />
         )}
         <h1 className="flex-1 text-xl font-bold leading-[26px]">{title}</h1>
-        <RoomPill />
+        {pill}
         {children}
       </div>
     </header>
@@ -173,6 +180,19 @@ export const Failure = ({ title, children }: { title: string; children: React.Re
   </div>
 );
 
+// A green line across the top of the page.
+export const Good = ({ title, children }: { title: string; children?: React.ReactNode }) => (
+  <div role="status" className="bg-green-700 text-white">
+    <div className="mx-auto flex min-h-14 max-w-xl items-center gap-3 px-4 py-3">
+      <CheckCircle sx={{ fontSize: 26 }} />
+      <div className="min-w-0 flex-1">
+        <div className="break-words text-[17px] font-bold leading-[22px]">{title}</div>
+        {children && <div className="text-sm leading-5">{children}</div>}
+      </div>
+    </div>
+  </div>
+);
+
 export const Offer = ({ title, text }: { title: string; text: string }) => (
   <div className="flex items-center gap-3 rounded-2xl border border-offer bg-red-50 px-3.5 py-[11px]">
     <LocalOffer className="text-red-600" />
@@ -227,12 +247,17 @@ export function CartBar({ kind }: { kind: Kind }) {
   const { baskets, find, link } = useShared();
   const router = useRouter();
   const items = Object.entries(baskets[kind].items);
+  const cart = link("/cart", kind === "essentials" ? "&kind=essentials" : "");
+  const filled = items.length > 0;
+  useEffect(() => {
+    if (filled) router.prefetch(cart); // the cart opens at once
+  }, [filled, router, cart]);
   if (items.length === 0) return null;
   const count = items.reduce((sum, [, qty]) => sum + qty, 0);
   const total = items.reduce((sum, [id, qty]) => sum + (find(id)?.price ?? 0) * qty, 0);
   return (
     <Floating>
-      <button type="button" onClick={() => router.push(link("/cart", kind === "essentials" ? "&kind=essentials" : ""))} className={`${barShape} bg-red-600`}>
+      <button type="button" onClick={() => router.push(cart)} className={`${barShape} bg-red-600`}>
         <span>{pieces(count)} · {rupees(total)}</span>
         <span className="flex shrink-0 items-center gap-2">View cart<ArrowForward sx={{ fontSize: 22 }} /></span>
       </button>

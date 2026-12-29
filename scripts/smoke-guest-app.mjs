@@ -37,5 +37,13 @@ check("the server sends the new menu", priced, answer.status === 200 ? "no dishe
 const orders = await get(`${base}/api/ordering/orders`, { room: "check" });
 check("a stranger sees no orders", orders.body?.reason === "confirm", `got ${orders.status}`);
 
+// The check-in, up to the point where it would change something.
+const checkIn = await get(`${base}/checkin`);
+check("the check-in opens", checkIn.text.includes("Your room number"), `got ${checkIn.status}`);
+const waiting = await get(`${base}/api/ordering/checkin`, { room: "check" });
+check("the server knows who waits to check in", waiting.body?.people?.length === 0, `got ${waiting.status}: release the server part first`);
+const photo = await fetch(`${base}/api/ordering/checkin/photo?person=check`, { method: "POST", headers: { "content-type": "image/jpeg", room: "check" }, body: "x" }).then((res) => res.json()).catch(() => null);
+check("a photo from a stranger is refused", photo?.reason === "gone", JSON.stringify(photo));
+
 console.log(failed ? `\n${failed} check(s) failed. Do not swap this container in.` : "\nAll good.");
 process.exit(failed ? 1 : 0);

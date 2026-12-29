@@ -1,4 +1,5 @@
-// What stays on the guest's phone: the cart, the last order and the room. No names, no numbers.
+// What stays on the guest's phone: the cart, the last order, the room and the days somebody
+// checked in on it. No names, no numbers.
 import type { Kind } from "./ordering";
 
 export type Items = Record<string, number>;
@@ -15,24 +16,42 @@ const OPEN = "ordering-open";
 const ROOM = "ordering-room";
 const CART_LIFE = 12 * 60 * 60 * 1000;
 
-function read<T>(name: string): T | null {
+type Place = "localStorage" | "sessionStorage"; // the second one lasts until the tab is closed
+
+function read<T>(name: string, place: Place = "localStorage"): T | null {
   try {
-    return JSON.parse(localStorage.getItem(name) ?? "null");
+    return JSON.parse(window[place].getItem(name) ?? "null");
   } catch {
     return null;
   }
 }
-function write(name: string, value: unknown) {
+function write(name: string, value: unknown, place: Place = "localStorage") {
   try {
-    if (value === null) localStorage.removeItem(name);
-    else localStorage.setItem(name, JSON.stringify(value));
+    if (value === null) window[place].removeItem(name);
+    else window[place].setItem(name, JSON.stringify(value));
   } catch {
     // Private windows may refuse. The app works, it only forgets when it is closed.
   }
 }
+export const readTab = <T>(name: string) => read<T>(name, "sessionStorage");
+export const writeTab = (name: string, value: unknown) => write(name, value, "sessionStorage");
 
-// Different guests check in on the front desk's phone (see Analytics.tsx), so it remembers no orders.
-const isFrontDesk = () => (read<number>("checkIns") ?? 0) >= 5;
+// ---- Whose phone is it
+//
+// Guest after guest checks in on the front desk's phone, so it gives itself away and nothing has
+// to be set up on it. Analytics.tsx looks at the same days.
+const CHECK_INS = "checkInDays";
+const DAY = 24 * 60 * 60 * 1000;
+
+// The last five. An earlier version only counted them.
+const checkIns = () => read<number[]>(CHECK_INS) ?? Array<number>(Math.min(read<number>("checkIns") ?? 0, 5)).fill(Date.now());
+const checkInsWithin = (time: number) => checkIns().filter((at) => at > Date.now() - time).length;
+
+export const countCheckIn = () => write(CHECK_INS, [...checkIns(), Date.now()].slice(-5));
+export const isFrontDesk = () => checkInsWithin(30 * DAY) >= 5;
+export const isShared = () => checkInsWithin(DAY) > 0; // somebody else checked in here just before
+
+// ---- The cart and the orders
 
 export const newKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 export const emptyBasket = (): Basket => ({ items: {}, note: "", key: newKey() });
@@ -43,7 +62,6 @@ export function readBaskets(): Baskets {
   return { food: fresh?.food ?? emptyBasket(), essentials: fresh?.essentials ?? emptyBasket() };
 }
 export const saveBaskets = (baskets: Baskets) => write(CART, { at: Date.now(), baskets });
-export const forgetBaskets = () => write(CART, null);
 
 export type LastOrder = { id: string; items: Items };
 export const readLast = () => (isFrontDesk() ? null : read<LastOrder>(LAST));
@@ -56,3 +74,10 @@ export const saveOpen = (orders: OpenOrder[]) => write(OPEN, orders.length ? ord
 
 export const readRoom = () => read<string>(ROOM);
 export const saveRoom = (room: string) => write(ROOM, room);
+
+// After a check-in, so that the guest finds nothing of the one before. A cart may already be
+// their own.
+export function forgetGuest({ cart }: { cart: boolean }) {
+  [LAST, OPEN, ROOM].forEach((name) => write(name, null));
+  if (cart) write(CART, null);
+}
