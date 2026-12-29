@@ -35,7 +35,8 @@ export default function Analytics() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: start }} />
-      <Script src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ID}`} />
+      {/* After the page has loaded, so that it never holds up the menu. Until then every step waits in dataLayer. */}
+      <Script strategy="lazyOnload" src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ID}`} />
     </>
   );
 }
