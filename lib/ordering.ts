@@ -12,7 +12,7 @@ export type Phase = "open" | "night" | "buffet" | "stopped";
 export type Menu = {
   phase: Phase;
   line: string;
-  buffet: string | null;
+  buffet: string | null; // the one being served now, also when food can be ordered beside it
   until: string | null;
   name: string | null; // the guest's first name, once confirmed
   dishes: Dish[];

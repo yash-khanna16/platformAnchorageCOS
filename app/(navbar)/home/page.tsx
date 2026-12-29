@@ -132,11 +132,14 @@ function Screen() {
   return (
     <Page className="pb-40">
       <Head menu={menu} />
-      <div className="px-4 pb-3">
+      <div className="flex flex-col gap-3 px-4 pb-3">
         {menu.phase === "buffet" && (
           <Notice sign="food" title={`${menu.buffet} is served now`}>
             Join the buffet.{menu.until && ` You can order here again from ${menu.until}.`}
           </Notice>
+        )}
+        {!shut && menu.buffet && (
+          <Notice sign="food" title={`${menu.buffet} is served now`}>Join the buffet or order here.</Notice>
         )}
         {menu.phase === "stopped" && (
           <Notice title="Ordering is closed right now">
