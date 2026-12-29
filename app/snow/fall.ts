@@ -2,17 +2,18 @@
 // Flakes give way to a finger or the mouse, and the pile can be brushed aside. Drawn on two
 // canvases, without any library.
 //
-// It only listens along: no tap, click or scroll is caught or slowed. It falls for a while, then
-// everything stands still, so a screen that stays open all day does no work for it. again() lets
-// it fall once more. It also stands still while a window is open on top, while its place is
+// It only listens along: no tap, click or scroll is caught or slowed. It falls while somebody uses
+// the page and for a while after, then everything stands still, so a screen that nobody touches
+// does no work for it. again() lets it fall once more. It also stands still while a window is open on top, while its place is
 // hidden, and on a device that can't keep up.
 
-const FALLS_FOR = 120; // seconds
+const FALLS_FOR = 120; // seconds after the last tap, key or scroll
 const FULL_AFTER = 40; // seconds until the pile slides off
 const COLUMN = 3; // px, the pile is a row of heights
 const STEEP = 1.6; // px from one column to the next, anything steeper trickles down
 const AROUND = 85; // px around a finger or the mouse
 const MOST_BITS = 110;
+const FEW = 12; // flakes on a device that is slow just now
 
 // Some windows stay in the page while they are closed, only hidden.
 const windowIsOpen = () =>
@@ -69,7 +70,10 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
   let grain = 0; // how much one flake adds
   let slide: { middle: number; reach: number } | null = null; // spreads from the highest place
   let left = FALLS_FOR;
+  let tired = 0, tiredAt = 0, tiredTimes = 0; // 1: only a few flakes, 2: none
+  let pressedAt = -1e9;
   let last = 0, frame = 0, timer = 0, slow = 0, frames = 0, stopped = false, frozen = false;
+  const many = () => Math.round(between(32, wide / 13, 85));
   const hand = { x: 0, y: 0, vx: 0, vy: 0, at: -1e9 }; // the finger or the mouse
   let scrolled = 0, scrollAt = window.scrollY;
 
@@ -132,7 +136,7 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
     air.height = Math.round(high * sharp);
     air.style.width = `${wide}px`;
     air.style.height = `${high}px`;
-    wanted = Math.round(between(32, wide / 13, 85));
+    wanted = tired ? FEW : many();
     if (!newWidth) return;
 
     const fine = Math.min(window.devicePixelRatio || 1, 2);
@@ -161,7 +165,7 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
     aims = heights.slice();
     drops = new Float32Array(count);
     slide = null;
-    grain = (wide * highest * 0.74 * 0.85) / FULL_AFTER / (wanted / (high / 66));
+    grain = (wide * highest * 0.74 * 0.85) / FULL_AFTER / (many() / (high / 66));
     flakes.forEach((flake) => (flake.x %= wide));
     drawGround();
   }
@@ -334,12 +338,16 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
     }
     const passed = last ? (now - last) / 1000 : 1 / 60;
     last = now;
-    if (passed < 0.5) slow = slow * 0.97 + passed * 0.03;
-    if (slow > 0.045) { // under 22 pictures a second: fewer flakes, then none
+    // Under 22 pictures a second: fewer flakes, then none. Opening a long list may hold the page up
+    // for a moment, that says nothing about the device.
+    if (passed < 0.5 && now - pressedAt > 2000) slow = slow * 0.97 + Math.min(passed, 0.1) * 0.03;
+    if (slow > 0.045) {
       slow = 0;
-      if (wanted > 12) flakes.length = wanted = Math.min(12, flakes.length);
-      else left = 0;
-      if (!left) flakes.length = bits.length = 0;
+      tired++;
+      tiredTimes++;
+      tiredAt = now;
+      if (tired === 1) flakes.length = Math.min((wanted = FEW), flakes.length);
+      else left = flakes.length = bits.length = 0;
     }
     const time = Math.min(passed, 0.05);
     left -= time;
@@ -427,12 +435,26 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
 
   function again() {
     if (stopped) return;
+    if (tired && tiredTimes < 4 && performance.now() - tiredAt > 15000) { // it may have been one heavy page
+      tired = 0;
+      wanted = many();
+    }
+    if (tired > 1) return;
     left = FALLS_FOR;
     measure();
     if (!wide) return;
     while (flakes.length < wanted) flakes.push(send({}, true));
     run();
   }
+
+  // Another tab, date or search is not a new page. Whoever uses the page keeps the snow falling.
+  const used = () => {
+    if (left < FALLS_FOR - 5) again();
+  };
+  const press = () => {
+    pressedAt = performance.now();
+    used();
+  };
 
   // ---- A finger, the mouse, scrolling. All of it only listens, see `passive`.
   function moved(clientX: number, clientY: number) {
@@ -483,13 +505,16 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
   const scroll = () => {
     scrolled += between(-60, window.scrollY - scrollAt, 60);
     scrollAt = window.scrollY;
+    used();
   };
-  const only = { passive: true };
+  const only = { passive: true, capture: true }; // also when the page keeps an event to itself
   window.addEventListener("pointermove", mouse, only);
   window.addEventListener("pointerdown", click, only);
   window.addEventListener("touchmove", finger, only);
   window.addEventListener("touchstart", touch, only);
   window.addEventListener("scroll", scroll, only);
+  window.addEventListener("pointerdown", press, only);
+  window.addEventListener("keydown", press, only);
 
   // ---- What happens around it
   const sizes = new ResizeObserver(() => (wide ? measure() : again()));
@@ -510,11 +535,13 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
       clearTimeout(timer);
       sizes.disconnect();
       theme.disconnect();
-      window.removeEventListener("pointermove", mouse);
-      window.removeEventListener("pointerdown", click);
-      window.removeEventListener("touchmove", finger);
-      window.removeEventListener("touchstart", touch);
-      window.removeEventListener("scroll", scroll);
+      window.removeEventListener("pointermove", mouse, only);
+      window.removeEventListener("pointerdown", click, only);
+      window.removeEventListener("touchmove", finger, only);
+      window.removeEventListener("touchstart", touch, only);
+      window.removeEventListener("scroll", scroll, only);
+      window.removeEventListener("pointerdown", press, only);
+      window.removeEventListener("keydown", press, only);
       place.textContent = "";
       if (apron) apron.textContent = "";
     },
