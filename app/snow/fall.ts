@@ -538,7 +538,11 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
   window.addEventListener("keydown", press, only);
 
   // ---- What happens around it
-  const sizes = new ResizeObserver(() => (wide ? measure() : again()));
+  const sizes = new ResizeObserver(() => {
+    if (!wide) return again();
+    measure();
+    if (!frozen) titles.look(); // a title may have got another line, also while the snow is at rest
+  });
   sizes.observe(place);
   const theme = new MutationObserver(() => {
     paint();

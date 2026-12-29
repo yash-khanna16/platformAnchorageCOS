@@ -28,10 +28,11 @@ export function restOnTitles(scope: ParentNode, colors: () => Colors, throwUp: T
 
   // Draws the words again, unseen, to find out where their ink begins.
   function build(host: HTMLElement, canvas: HTMLCanvasElement): Title | null {
+    const box = host.getBoundingClientRect();
+    if (!box.width) return null;
     const pen = canvas.getContext("2d");
     const ink = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-    const box = host.getBoundingClientRect();
-    if (!pen || !ink || !box.width) return null;
+    if (!pen || !ink) return null;
     const style = getComputedStyle(host);
     const size = parseFloat(style.fontSize);
     const most = Math.min(Math.max(size * 0.14, 2.2), 5); // px of snow
