@@ -40,6 +40,7 @@ export default function CheckIn() {
   const [notice, setNotice] = useState("");
   const [lastIn, setLastIn] = useState<{ name: string; room: string } | null>(null);
   const rewinding = useRef(false);
+  const signingOut = useRef<AbortController>();
   const { room, people, person, entered } = progress;
   const step = person ? progress.step : Math.min(progress.step, people.length ? 2 : 1);
   const alone = own === true && !isShared(); // nobody else checked in on this phone just before
@@ -103,7 +104,16 @@ export default function CheckIn() {
     track.checkInFailed("Not waiting any more");
   }
 
+  // Whoever is still signed in on this phone. The check-in has the last word: an answer that comes
+  // after it on a slow line would sign the new guest out again, so finish() breaks it off.
+  function signOut() {
+    signingOut.current?.abort();
+    signingOut.current = new AbortController();
+    fetch("/api/ordering/forget", { method: "POST", signal: signingOut.current.signal }).catch(console.log);
+  }
+
   async function finish() {
+    signingOut.current?.abort();
     const { front, back } = entered.photos;
     const answer = await ask<{ ok: true } | Refused>(room, "checkin", {
       person: person?.id,
@@ -158,7 +168,7 @@ export default function CheckIn() {
           <NameStep
             people={people}
             onPick={(picked) => {
-              ask(room, "forget", {}).catch(console.log); // whoever is still signed in on this phone
+              signOut();
               track.checkInStep("name");
               goOn(3, { person: picked, entered: picked.id === person?.id ? entered : NOTHING });
             }}
