@@ -15,6 +15,7 @@ function Feedback({ searchParams }: { searchParams: { booking_id?: string } }) {
   const [alert, setAlert] = useState(false);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     if (searchParams.booking_id) {
@@ -63,15 +64,23 @@ function Feedback({ searchParams }: { searchParams: { booking_id?: string } }) {
                 className="space-y-5"
                 onSubmit={async (e) => {
                   e.preventDefault();
+                  const booking_id = searchParams.booking_id;
+                  if (!booking_id || sending) return;
+                  setSending(true);
                   try {
-                    if (searchParams.booking_id) {
-                      await insertFeedbackCOS("stay", searchParams.booking_id, rating, comment);
-                      setSubmitted(true);
-                    }
+                    await insertFeedbackCOS("stay", booking_id, rating, comment);
+                    setSubmitted(true);
                   } catch (error) {
-                    setAlert(true);
-                    setMessage("Something went wrong");
+                    // A stay is rated once. A second tap, or a second window, finds the rating already there.
+                    const kept = await fetchFeedbackCOS(booking_id).catch(() => []);
+                    if (kept.length > 0) {
+                      setSubmitted(true);
+                    } else {
+                      setAlert(true);
+                      setMessage("Something went wrong");
+                    }
                   }
+                  setSending(false);
                 }}
               >
                 {rating > 0 && (
@@ -86,7 +95,7 @@ function Feedback({ searchParams }: { searchParams: { booking_id?: string } }) {
                   />
                 )}
                 {rating > 0 && (
-                  <button className="p-3 bg-red-500 text-white rounded-2xl w-[100%]" type="submit">
+                  <button className="p-3 bg-red-500 text-white rounded-2xl w-[100%]" type="submit" disabled={sending}>
                     Submit
                   </button>
                 )}
