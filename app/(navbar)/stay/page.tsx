@@ -62,6 +62,10 @@ export default function MyStay() {
       <TopBar title="My stay"><ThemeSwitch /></TopBar>
       <Page className="bg-shell pb-24">
         <div className="flex flex-col gap-3 p-3">
+          <Card className="flex flex-col gap-2 p-3.5">
+            <Head>The story of Anchorage</Head>
+            <Video />
+          </Card>
           {state === "loading" && <div role="status" aria-label="Loading" className="h-[104px] animate-pulse rounded-2xl bg-gray-200" />}
           {(state === "confirm" || state === "failed") && (
             <Card className="flex flex-col gap-3 p-4">
@@ -135,10 +139,6 @@ export default function MyStay() {
               <Small><FrontDesk />, day and night</Small>
             </Line>
             {services.length > 0 && <Button look="line" low onClick={toServices}><RoomService sx={{ fontSize: 20 }} />Ask in the app</Button>}
-          </Card>
-          <Card className="flex flex-col gap-2 p-3.5">
-            <Head>The story of Anchorage</Head>
-            <Video />
           </Card>
         </div>
       </Page>
