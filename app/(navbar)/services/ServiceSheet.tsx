@@ -21,7 +21,7 @@ const Three = ({ children, label }: { children: React.ReactNode; label: string }
 const Problem = ({ children }: { children: React.ReactNode }) => <p role="alert" className="text-[15px] font-semibold leading-[21px] text-red-700">{children}</p>;
 
 const chip = (on: boolean) =>
-  `flex min-h-12 min-w-0 items-center justify-center rounded-[14px] border-[1.5px] px-1.5 py-1 text-center text-[15px] font-semibold leading-[19px] ${
+  `flex min-h-12 min-w-0 items-center justify-center rounded-[14px] border-[1.5px] px-1 py-1 text-center text-sm font-semibold leading-[19px] [overflow-wrap:anywhere] min-[360px]:text-[15px] ${
     on ? "border-red-600 bg-red-50 text-red-700" : "border-gray-300 bg-white text-gray-800"
   }`;
 const Option = ({ on, onPick, children }: { on: boolean; onPick: () => void; children: React.ReactNode }) => (

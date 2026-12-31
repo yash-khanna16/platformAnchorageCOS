@@ -2,6 +2,7 @@
 import React, { useEffect, useRef } from "react";
 import { goesBelow, reachBelow } from "./below";
 import type { Snowfall } from "./fall";
+import { keepOff } from "./off";
 
 const QUIET_START = 1200; // ms, the page itself comes first
 const BEHIND_BUTTONS = 40; // px, the pile where it lies behind Safari's buttons, or little of it is seen
@@ -44,6 +45,7 @@ export default function Snow({ on, page, highest, layer, className, toTheEdge, i
     let gone = false;
     const below = toTheEdge && goesBelow();
     const letGo = below && place.current ? reachBelow(place.current) : undefined;
+    const letBack = place.current ? keepOff(place.current) : undefined;
     const start = setTimeout(async () => {
       try {
         const { letItSnow } = await import("./fall");
@@ -57,6 +59,7 @@ export default function Snow({ on, page, highest, layer, className, toTheEdge, i
     return () => {
       gone = true;
       letGo?.();
+      letBack?.();
       clearTimeout(start);
       document.removeEventListener("visibilitychange", back);
       fall.current?.stop();

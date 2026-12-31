@@ -127,7 +127,8 @@ function Request({ order, now }: { order: Order; now: number }) {
         <div className="flex items-center justify-between gap-3">
           <div aria-live="polite" className="min-w-0">
             <div className="break-words text-[15px] font-semibold leading-[21px] text-gray-600">{above}</div>
-            <h2 className={`break-words font-bold ${big.length > 16 ? "text-2xl leading-8" : "text-[28px] leading-9"}`}>{big}</h2>
+            {/* "am" or "pm" never stands alone on a second line. */}
+            <h2 className={`break-words font-bold ${big.length > 15 ? "text-2xl leading-8" : "text-[28px] leading-9"}`}>{big.replace(/ (?=[ap]m$)/, "\u00a0")}</h2>
           </div>
           <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600"><ServiceIcon name={order.items[0].icon} size={30} /></span>
         </div>
