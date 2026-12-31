@@ -4,8 +4,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ask, Cart, isOpen, Item, Kind, Menu, Order, Refused } from "@/lib/ordering";
 import {
-  Baskets, emptyBasket, Items, LastOrder, newKey, OpenOrder,
-  readBaskets, readLast, readOpen, readRoom, saveBaskets, saveLast, saveOpen, saveRoom,
+  Baskets, emptyBasket, forgetLast, isFrontDesk, Items, newKey, OpenOrder,
+  readBaskets, readOpen, readRoom, saveBaskets, saveOpen, saveRoom,
 } from "@/lib/phone";
 import { track } from "@/lib/track";
 
@@ -23,7 +23,7 @@ function useOrdering() {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [ordersState, setOrdersState] = useState<"loading" | "confirm" | "failed" | "ready">("loading");
   const [open, setOpen] = useState<OpenOrder[]>(readOpen);
-  const [last, setLast] = useState<LastOrder | null>(readLast);
+  useEffect(forgetLast, []);
 
   // Inside the app only the room goes along, never the tags of a QR code or an email.
   const link = useCallback((path: string, more = "") => `${path}?room=${encodeURIComponent(room)}${more}`, [room]);
@@ -57,7 +57,9 @@ function useOrdering() {
     try {
       const answer = await ask<{ ok: true; orders: Order[] } | Refused>(room, "orders");
       if (!answer.ok) {
+        // Nobody is confirmed, or the stay is over. Then nothing of an earlier order counts any more.
         setOrders(null);
+        if (readOpen().some((one) => one.at < asked)) remember(readOpen().filter((one) => one.at >= asked));
         return setOrdersState("confirm");
       }
       setOrders(answer.orders);
@@ -70,10 +72,6 @@ function useOrdering() {
         .filter((one) => gone(one) || !answer.orders.some((order) => order.id === one.id && !isOpen(order)))
         .map((one) => (gone(one) ? { ...one, rejected: true } : one));
       if (JSON.stringify(next) !== JSON.stringify(saved)) remember(next);
-      if (next.some((one) => one.rejected && one.id === readLast()?.id)) {
-        setLast(null);
-        saveLast(null);
-      }
     } catch (error) {
       console.log(error);
       setOrdersState((state) => (state === "loading" ? "failed" : state)); // later misses: keep what is on the screen
@@ -88,6 +86,9 @@ function useOrdering() {
 
   // The menu changes with the hours, an open order with every step. Only while someone is looking.
   const waiting = orders?.some(isOpen) ?? false;
+  // For "Order again": the newest food order of this stay. The server only knows orders that were not
+  // rejected, and only answers while the stay is on. The front desk's phone is nobody's.
+  const last = useMemo(() => (isFrontDesk() ? undefined : orders?.find((order) => order.kind === "food")), [orders]);
   useEffect(() => {
     const look = (work: () => void) => () => document.visibilityState === "visible" && work();
     const menuTimer = setInterval(look(loadMenu), MENU_AGE);
@@ -165,11 +166,6 @@ function useOrdering() {
   const placed = useCallback(
     (kind: Kind, id: string, cart: Cart) => {
       remember([...readOpen().filter((one) => !one.rejected), { id, kind, offer: cart.offer?.title ?? null, at: Date.now() }]);
-      if (kind === "food") {
-        const order = { id, items: Object.fromEntries(cart.lines.map((line) => [line.id, line.qty])) };
-        setLast(order);
-        saveLast(order);
-      }
       empty(kind);
       loadOrders();
       loadMenu(); // an offer may be used up now

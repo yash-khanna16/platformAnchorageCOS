@@ -1,4 +1,4 @@
-// What stays on the guest's phone: the cart, the last order, the room, a random key, and when and to
+// What stays on the guest's phone: the cart, orders on their way, the room, a random key, and when and to
 // which rooms somebody checked in on it. No names, no numbers. On a caretaker's phone it is today's
 // list.
 import type { Kind } from "./ordering";
@@ -86,9 +86,8 @@ export function readBaskets(): Baskets {
 }
 export const saveBaskets = (baskets: Baskets) => write(CART, { at: Date.now(), baskets });
 
-export type LastOrder = { id: string; items: Items };
-export const readLast = () => (isFrontDesk() ? null : read<LastOrder>(LAST));
-export const saveLast = (order: LastOrder | null) => write(LAST, isFrontDesk() ? null : order);
+// An earlier version kept the last order here, also after the stay. It comes from the server now.
+export const forgetLast = () => write(LAST, null);
 
 // Orders on their way. When the server does not know one any more, staff have rejected it.
 export type OpenOrder = { id: string; kind: Kind; offer: string | null; at: number; rejected?: boolean };

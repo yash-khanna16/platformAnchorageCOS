@@ -1,7 +1,8 @@
 // The server's answers, and how the screens ask for them.
 export type Kind = "food" | "essentials";
 
-export type Item = { id: string; name: string; text: string; price: number; veg: boolean; group: string; minutes: number };
+// `menuPrice` is before GST, as the menu shows it. `price` is with GST, what the guest pays.
+export type Item = { id: string; name: string; text: string; price: number; menuPrice: number; veg: boolean; group: string; minutes: number };
 export type Dish = Item & {
   popular: number; // 1 is the most ordered, 0 is not popular
   orderable: boolean;
@@ -30,7 +31,7 @@ export type Cart = {
   buffet: string | null;
   canOrder: boolean;
   from: string | null;
-  lines: { id: string; name: string; veg: boolean; price: number; qty: number; total: number }[];
+  lines: { id: string; name: string; veg: boolean; price: number; menuPrice: number; qty: number; total: number }[];
   out: { id: string; name: string | null; reason: "sold_out" | "later"; from: string | null }[];
   offers: {
     id: string;
@@ -40,6 +41,8 @@ export type Cart = {
     add?: { id: string; name: string; qty: number };
   }[];
   offer: { id: string; title: string; free: { id: string; qty: number }[] } | null;
+  beforeGst: number;
+  gst: number;
   sum: number;
   saving: number;
   total: number;
@@ -52,8 +55,10 @@ export type Order = {
   status: string; // Placed, Accepted or Delivered
   steps: { placed: number; accepted: number | null; delivered: number | null };
   ready: number | null;
-  items: { id: string; name: string; qty: number; price: number; veg: boolean }[];
+  items: { id: string; name: string; qty: number; price: number; menuPrice: number; veg: boolean }[];
   note: string;
+  beforeGst: number;
+  gst: number;
   sum: number;
   saving: number;
   offer: string | null;
@@ -117,6 +122,7 @@ export async function ask<T>(room: string, path: string, body?: object | Blob, l
 // ---- Texts
 
 export const rupees = (amount: number) => `${amount < 0 ? "−" : ""}₹${Math.abs(amount).toLocaleString("en-IN")}`;
+export const plusGst = (amount: number) => `${rupees(amount)} + GST`;
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export const pieces = (count: number) => `${count} ${count === 1 ? "item" : "items"}`;
 export const listed = (names: string[]) =>

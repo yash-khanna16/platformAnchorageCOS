@@ -1,7 +1,7 @@
 "use client";
 import React from "react";
 import { useShared } from "../OrderingProvider";
-import { CallButton, CartBar, DidNotLoad, DishRow, Loading, Nothing, Page, TopBar } from "../parts";
+import { CallButton, CartBar, DidNotLoad, DishRow, Loading, Nothing, Page, PlusGst, TopBar } from "../parts";
 
 export default function Essentials() {
   const { menu, menuFailed, loadMenu } = useShared();
@@ -16,6 +16,7 @@ export default function Essentials() {
               <CallButton />
             </Nothing>
           )}
+          {!!menu?.essentials.length && <div className="pt-3"><PlusGst /></div>}
           <ul>
             {menu?.essentials.map((item) => <DishRow key={item.id} item={item} kind="essentials" />)}
           </ul>

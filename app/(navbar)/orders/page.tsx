@@ -97,8 +97,9 @@ function Bill({ order }: { order: Order }) {
   return (
     <Card className="flex flex-col gap-1 p-4 text-sm font-medium">
       {order.items.map((item, at) => (
-        <div key={at} className={row}><span>{item.name} × {item.qty}</span><span>{rupees(item.price * item.qty)}</span></div>
+        <div key={at} className={row}><span>{item.name} × {item.qty}</span><span>{rupees(item.menuPrice * item.qty)}</span></div>
       ))}
+      {order.gst > 0 && <div className={row}><span>GST</span><span>{rupees(order.gst)}</span></div>}
       {order.fee > 0 && <div className={row}><span>Platform fee</span><span>{rupees(order.fee)}</span></div>}
       {order.saving > 0 && <div className={`${row} font-semibold text-green-700`}><span>{order.offer ?? "Offer"}</span><span>{rupees(-order.saving)}</span></div>}
       <div className={`${row} text-base font-bold`}><span>Total</span><span>{rupees(order.total)}</span></div>

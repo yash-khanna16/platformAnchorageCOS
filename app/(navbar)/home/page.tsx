@@ -2,13 +2,13 @@
 import SnowText from "@/app/snow/SnowText";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { capital, Dish, greeting, isOpen, Menu, Order, rupees, time } from "@/lib/ordering";
+import { capital, Dish, greeting, isOpen, Menu, Order, plusGst, time } from "@/lib/ordering";
 import { readTab, writeTab } from "@/lib/phone";
 import { track } from "@/lib/track";
 import { forGoogle, useShared } from "../OrderingProvider";
 import { stepName } from "../orders/steps";
 import {
-  Anchorage, Button, CartBar, DidNotLoad, DishRow, FrontDesk, Good, Loading, Notice, Offer, OrderStrip, Page, Plates, RoomPill,
+  Anchorage, Button, CartBar, DidNotLoad, DishRow, FrontDesk, Good, Loading, Notice, Offer, OrderStrip, Page, Plates, PlusGst, RoomPill,
 } from "../parts";
 
 const POPULAR = "Popular";
@@ -61,12 +61,14 @@ function Head({ menu }: { menu: Menu | null }) {
   );
 }
 
+const dishesAgain = (menu: Menu, last?: Order) => menu.dishes.filter((dish) => dish.orderable && last?.items.some((item) => item.id === dish.id));
+
 function LastOrderCard({ menu }: { menu: Menu }) {
   const { last, orderAgain } = useShared();
-  const dishes = menu.dishes.filter((dish) => dish.orderable && last?.items[dish.id]);
+  const dishes = dishesAgain(menu, last);
   if (!last || dishes.length === 0) return null;
-  const items = Object.fromEntries(dishes.map((dish) => [dish.id, last.items[dish.id]]));
-  const total = dishes.reduce((sum, dish) => sum + dish.price * items[dish.id], 0);
+  const items = Object.fromEntries(dishes.map((dish) => [dish.id, last.items.find((item) => item.id === dish.id)!.qty]));
+  const total = dishes.reduce((sum, dish) => sum + dish.menuPrice * items[dish.id], 0);
   return (
     <section className="mb-1.5 flex flex-col gap-3 rounded-2xl border border-offer bg-red-50 p-3.5">
       <div className="flex items-center gap-3">
@@ -76,7 +78,7 @@ function LastOrderCard({ menu }: { menu: Menu }) {
         </div>
         <Plates ids={dishes.map((dish) => dish.id)} soft />
       </div>
-      <Button low onClick={() => orderAgain("food", items)}>Order again · {rupees(total)}</Button>
+      <Button low onClick={() => orderAgain("food", items)}>Order again · {plusGst(total)}</Button>
     </section>
   );
 }
@@ -147,7 +149,7 @@ function Screen() {
   const cartEmpty = Object.keys(baskets.food.items).length === 0;
   const open = orders?.find(isOpen);
   const showLast =
-    !shut && cartEmpty && !open && chosen === POPULAR && menu.dishes.some((dish) => dish.orderable && last?.items[dish.id]);
+    !shut && cartEmpty && !open && chosen === POPULAR && dishesAgain(menu, last).length > 0;
   const inGroup =
     chosen === POPULAR ? popularOf(menu) : menu.dishes.filter((dish) => dish.group === chosen).sort((a, b) => Number(b.orderable) - Number(a.orderable));
   const shown = inGroup.filter((dish) => !vegOnly || dish.veg);
@@ -217,6 +219,7 @@ function Screen() {
             </span>
           </button>
         </div>
+        {shown.length > 0 && <PlusGst />}
         {shown.length === 0 && (
           <p className="py-8 text-center text-[15px] text-gray-600">
             {vegOnly && inGroup.length ? "Nothing veg in this group." : "Nothing here right now."}

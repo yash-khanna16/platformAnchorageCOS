@@ -238,7 +238,7 @@ function CartOf({ kind }: { kind: Kind }) {
   const lines = Object.entries(basket.items).flatMap(([id, qty]) => {
     // The server's line first, so that its price always belongs to the total below.
     const item = cart.lines.find((line) => line.id === id) ?? find(id);
-    return item ? [{ id, qty, name: item.name, veg: item.veg, price: item.price }] : [];
+    return item ? [{ id, qty, name: item.name, veg: item.veg, price: item.price, menuPrice: item.menuPrice }] : [];
   });
   // Something from a group that isn't in the cart yet comes first.
   const groups = lines.map((line) => find(line.id)?.group);
@@ -281,7 +281,7 @@ function CartOf({ kind }: { kind: Kind }) {
                       {food && <Mark veg={line.veg} />}
                       <span className="min-w-0 break-words text-[15px] font-semibold leading-5">{line.name}</span>
                     </div>
-                    <div className="text-sm font-semibold leading-5 text-gray-600">{rupees(line.price)}</div>
+                    <div className="text-sm font-semibold leading-5 text-gray-600">{rupees(line.menuPrice)}</div>
                   </div>
                   <div className="w-[104px] shrink-0 overflow-hidden rounded-xl border border-offer">
                     <Stepper
@@ -303,12 +303,12 @@ function CartOf({ kind }: { kind: Kind }) {
                   <button
                     key={dish.id}
                     type="button"
-                    aria-label={`Add ${dish.name}, ${rupees(dish.price)}`}
+                    aria-label={`Add ${dish.name}, ${rupees(dish.menuPrice)}`}
                     onClick={() => add("food", dish, 1, "Bestsellers in the cart")}
                     className="flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-gray-300 bg-white pl-2.5 pr-3.5 text-sm font-semibold"
                   >
                     <Add sx={{ fontSize: 20 }} className="text-red-600" />
-                    {dish.name} {rupees(dish.price)}
+                    {dish.name} {rupees(dish.menuPrice)}
                   </button>
                 ))}
               </div>
@@ -367,11 +367,12 @@ function CartOf({ kind }: { kind: Kind }) {
           )}
 
           <Card className={`flex flex-col gap-1 p-3.5 ${ready ? "" : "opacity-60"}`}>
-            {(food || cart.saving > 0) && <Row left="Items" right={rupees(cart.sum)} />}
+            <Row left="Items" right={rupees(cart.beforeGst)} />
+            <Row left="GST (5%)" right={rupees(cart.gst)} />
             {cart.offer && <Row left={cart.offer.title} right={rupees(-cart.saving)} className="text-sm font-semibold text-green-700" />}
-            {(food || cart.saving > 0) && <div className="my-1 border-t border-gray-200" />}
+            <div className="my-1 border-t border-gray-200" />
             <Row left="Total" right={rupees(cart.total)} className="text-lg font-bold" />
-            <p className="text-[13px] leading-[18px] text-gray-600">GST included. No other charges.<br />Pay at the front desk.</p>
+            <p className="text-[13px] leading-[18px] text-gray-600">No other charges.<br />Pay at the front desk.</p>
           </Card>
         </div>
       </Page>

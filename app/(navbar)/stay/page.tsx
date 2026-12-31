@@ -31,7 +31,7 @@ export default function MyStay() {
     setState("loading");
     try {
       const answer = await ask<({ ok: true } & Stay) | Refused>(room, "stay");
-      if (answer.ok) setStay(answer as Stay);
+      setStay(answer.ok ? (answer as Stay) : null);
       setState(answer.ok ? "ready" : "confirm");
     } catch (error) {
       console.log(error);
@@ -39,6 +39,13 @@ export default function MyStay() {
     }
   }, [room]);
   useEffect(() => { load(); }, [load]);
+  // Somebody comes back to an open page after check-out: it is asked again, and closes.
+  const ends = stay?.checkout;
+  useEffect(() => {
+    const look = () => document.visibilityState === "visible" && ends && Date.now() > ends && load();
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, [ends, load]);
 
   const canOrder = menu?.phase === "open" || menu?.phase === "night";
   const tea = canOrder && menu.dishes.some((dish) => dish.id === TEA && dish.orderable);

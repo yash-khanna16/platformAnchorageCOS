@@ -9,7 +9,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import React, { useEffect } from "react";
 import Logo from "../favicon.png";
-import { FRONT_DESK, FRONT_DESK_LINK, Item, Kind, pieces, rupees } from "@/lib/ordering";
+import { FRONT_DESK, FRONT_DESK_LINK, Item, Kind, pieces, plusGst, rupees } from "@/lib/ordering";
 import { pictureOf } from "@/lib/pictures";
 import { useShared } from "./OrderingProvider";
 
@@ -137,7 +137,7 @@ export function DishRow({ item, kind, closed, where = "Menu" }: { item: Item; ki
           {kind === "food" && <Mark veg={item.veg} />}
           <h3 className="min-w-0 break-words text-base font-semibold leading-[22px]">{item.name}</h3>
         </div>
-        <div className="text-[15px] font-semibold leading-5">{rupees(item.price)}</div>
+        <div className="text-[15px] font-semibold leading-5">{rupees(item.menuPrice)}</div>
         {item.text && <p className="whitespace-pre-line text-[13px] leading-[18px] text-gray-600">{item.text}</p>}
       </div>
       <div className={`w-[116px] shrink-0 overflow-hidden rounded-[14px] border ${closed ? "border-gray-200" : qty ? "border-red-600" : "border-offer"}`}>
@@ -155,6 +155,8 @@ export function DishRow({ item, kind, closed, where = "Menu" }: { item: Item; ki
     </li>
   );
 }
+
+export const PlusGst = () => <p className="text-[13px] leading-[18px] text-gray-600">Prices are before GST. Your cart adds it.</p>;
 
 // ---- Messages
 
@@ -258,11 +260,11 @@ export function CartBar({ kind }: { kind: Kind }) {
   }, [filled, router, cart]);
   if (items.length === 0) return null;
   const count = items.reduce((sum, [, qty]) => sum + qty, 0);
-  const total = items.reduce((sum, [id, qty]) => sum + (find(id)?.price ?? 0) * qty, 0);
+  const total = items.reduce((sum, [id, qty]) => sum + (find(id)?.menuPrice ?? 0) * qty, 0);
   return (
     <Floating>
       <button type="button" onClick={() => router.push(cart)} className={`${barShape} bg-red-600`}>
-        <span>{pieces(count)} · {rupees(total)}</span>
+        <span>{pieces(count)} · {plusGst(total)}</span>
         <span className="flex shrink-0 items-center gap-2">View cart<ArrowForward sx={{ fontSize: 22 }} /></span>
       </button>
     </Floating>
