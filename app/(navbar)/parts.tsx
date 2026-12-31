@@ -7,11 +7,21 @@ import {
 import { CircularProgress } from "@mui/joy";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Logo from "../favicon.png";
-import { FRONT_DESK, FRONT_DESK_LINK, Item, Kind, pieces, plusGst, rupees } from "@/lib/ordering";
+import { FRONT_DESK, FRONT_DESK_LINK, Item, pieces, plusGst, rupees } from "@/lib/ordering";
 import { pictureOf } from "@/lib/pictures";
 import { useShared } from "./OrderingProvider";
+
+// The time on this phone, for what changes while a page stays open.
+export function useNow() {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 20_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
 
 // ---- Page
 
@@ -80,18 +90,19 @@ export const Button = ({ look = "red", low, busy, children, className = "", ...r
   </button>
 );
 
-export const CallButton = ({ look = "text", low }: { look?: "red" | "line" | "text"; low?: boolean }) => (
+export const CallButton = ({ look = "text", low, children = "Call the front desk" }: { look?: "red" | "line" | "text"; low?: boolean; children?: string }) => (
   <a href={FRONT_DESK_LINK} className={shape(look, low)}>
     <Phone sx={{ fontSize: 20 }} />
-    Call the front desk
+    {children}
   </a>
 );
 
-export function Stepper({ qty, name, onChange, soft }: { qty: number; name: string; onChange: (by: number) => void; soft?: boolean }) {
+type StepperProps = { qty: number; name: string; onChange: (by: number) => void; soft?: boolean; least?: number };
+export function Stepper({ qty, name, onChange, soft, least = 0 }: StepperProps) {
   const button = "flex h-11 flex-1 items-center justify-center";
   return (
     <div className={`flex h-11 w-full items-center ${soft ? "bg-red-50 text-red-700" : "bg-red-600 text-white"}`}>
-      <button type="button" aria-label={`One ${name} less`} onClick={() => onChange(-1)} className={button}>
+      <button type="button" aria-label={`One ${name} less`} disabled={qty <= least} onClick={() => onChange(-1)} className={`${button} disabled:opacity-40`}>
         <Remove sx={{ fontSize: 20 }} />
       </button>
       <span aria-live="polite" className="min-w-5 text-center text-base font-bold">{qty}</span>
@@ -125,16 +136,16 @@ export const Plates = ({ ids, soft }: { ids: string[]; soft?: boolean }) => (
   </div>
 );
 
-// One line of the menu, food or essentials. `closed` stands in place of the button.
-export function DishRow({ item, kind, closed, where = "Menu" }: { item: Item; kind: Kind; closed?: string | null; where?: string }) {
-  const { baskets, add } = useShared();
-  const qty = closed ? 0 : baskets[kind].items[item.id] ?? 0;
+// One line of the menu. `closed` stands in place of the button.
+export function DishRow({ item, closed, where = "Menu" }: { item: Item; closed?: string | null; where?: string }) {
+  const { basket, add } = useShared();
+  const qty = closed ? 0 : basket.items[item.id] ?? 0;
   const pictured = pictureOf(item.id) !== null;
   return (
     <li className={`flex gap-3.5 border-b border-dashed border-gray-300 py-3.5 last:border-b-0 ${pictured ? "items-start" : "items-center"}`}>
       <div className={`flex min-w-0 flex-1 flex-col gap-1 ${closed ? "text-gray-600" : ""}`}>
         <div className="flex items-start gap-[7px]">
-          {kind === "food" && <Mark veg={item.veg} />}
+          <Mark veg={item.veg} />
           <h3 className="min-w-0 break-words text-base font-semibold leading-[22px]">{item.name}</h3>
         </div>
         <div className="text-[15px] font-semibold leading-5">{rupees(item.menuPrice)}</div>
@@ -145,9 +156,9 @@ export function DishRow({ item, kind, closed, where = "Menu" }: { item: Item; ki
         {closed ? (
           <div className="flex min-h-11 items-center justify-center bg-gray-100 text-center text-sm font-semibold text-gray-600">{closed}</div>
         ) : qty ? (
-          <Stepper qty={qty} name={item.name} onChange={(by) => add(kind, item, by, where)} />
+          <Stepper qty={qty} name={item.name} onChange={(by) => add(item, by, where)} />
         ) : (
-          <button type="button" aria-label={`Add ${item.name}`} onClick={() => add(kind, item, 1, where)} className="block h-11 w-full bg-white text-[15px] font-bold text-red-600">
+          <button type="button" aria-label={`Add ${item.name}`} onClick={() => add(item, 1, where)} className="block h-11 w-full bg-white text-[15px] font-bold text-red-600">
             ADD
           </button>
         )}
@@ -157,6 +168,14 @@ export function DishRow({ item, kind, closed, where = "Menu" }: { item: Item; ki
 }
 
 export const PlusGst = () => <p className="text-[13px] leading-[18px] text-gray-600">Prices are before GST. Your cart adds it.</p>;
+
+// One line of a bill.
+export const Row = ({ left, right, className = "text-sm font-medium" }: { left: string; right: string; className?: string }) => (
+  <div className={`flex justify-between gap-3 leading-[22px] ${className}`}>
+    <span className="min-w-0 break-words">{left}</span>
+    <span className="shrink-0">{right}</span>
+  </div>
+);
 
 // ---- Messages
 
@@ -249,11 +268,11 @@ const Floating = ({ children }: { children: React.ReactNode }) => (
   <div className="pointer-events-none fixed inset-x-0 bottom-16 z-[32] px-3 pb-3 [&>*]:pointer-events-auto">{children}</div>
 );
 
-export function CartBar({ kind }: { kind: Kind }) {
-  const { baskets, find, link } = useShared();
+export function CartBar() {
+  const { basket, find, link } = useShared();
   const router = useRouter();
-  const items = Object.entries(baskets[kind].items);
-  const cart = link("/cart", kind === "essentials" ? "&kind=essentials" : "");
+  const items = Object.entries(basket.items);
+  const cart = link("/cart");
   const filled = items.length > 0;
   useEffect(() => {
     if (filled) router.prefetch(cart); // the cart opens at once

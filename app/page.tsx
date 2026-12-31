@@ -28,9 +28,9 @@ export default function Home() {
         className="mt-6 px-4"
         onSubmit={(e) => {
           e.preventDefault();
-          // "Change the room" in the cart comes here, and goes back there.
-          const cart = new URLSearchParams(window.location.search).get("to") === "cart";
-          router.push(`${cart ? "/cart" : "/home"}?room=${encodeURIComponent(room)}`);
+          // "Change the room" in the cart or beside a service comes here, and goes back there.
+          const to = new URLSearchParams(window.location.search).get("to") ?? "";
+          router.push(`/${["cart", "services"].includes(to) ? to : "home"}?room=${encodeURIComponent(room)}`);
         }}
       >
         <div className="font-semibold text-2xl"><SnowText>Welcome to Anchorage!</SnowText></div>

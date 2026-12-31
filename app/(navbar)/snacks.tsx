@@ -60,7 +60,7 @@ export function SnackCard({ offer, snacks }: { offer: MenuOffer; snacks: Dish[] 
         offer={offer}
         snacks={snacks}
         onPick={(snack) => {
-          fill("food", { [snack.id]: 1, ...giftOf(offer) }, "Snack card");
+          fill({ [snack.id]: 1, ...giftOf(offer) }, "Snack card");
           router.push(link("/cart"));
         }}
       />

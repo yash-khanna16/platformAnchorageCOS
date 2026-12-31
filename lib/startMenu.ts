@@ -10,7 +10,7 @@ declare global {
 export const startMenu = `(function () {
   try {
     var room = (new URLSearchParams(location.search).get("room") || "").trim();
-    if (!room || !/^\\/(home|essentials|cart|stay|orders)$/.test(location.pathname)) return;
+    if (!room || !/^\\/(home|services|cart|stay|orders)$/.test(location.pathname)) return;
     var early = (window.earlyAnswers = { room: room, at: Date.now() });
     var stop = new AbortController();
     setTimeout(function () { stop.abort(); }, 25000);

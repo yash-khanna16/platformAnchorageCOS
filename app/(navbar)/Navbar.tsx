@@ -1,15 +1,14 @@
 "use client";
-import { Fastfood, ReceiptLong } from "@mui/icons-material";
+import { Fastfood, ReceiptLong, RoomService } from "@mui/icons-material";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React from "react";
-import Essentials from "../assets/essentials";
 import Schedule from "../assets/schedule";
 import { useShared } from "./OrderingProvider";
 
 const tabs = [
   { title: "Food", path: "/home", icon: <Fastfood sx={{ fontSize: 20 }} /> },
-  { title: "Essentials", path: "/essentials", icon: <Essentials /> },
+  { title: "Services", path: "/services", icon: <RoomService sx={{ fontSize: 22 }} /> },
   { title: "My stay", path: "/stay", icon: <Schedule /> },
   { title: "Orders", path: "/orders", icon: <ReceiptLong sx={{ fontSize: 20 }} /> },
 ];

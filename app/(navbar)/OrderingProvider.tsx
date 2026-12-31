@@ -2,10 +2,10 @@
 // What all guest screens share: the room, the menu, the cart and the guest's orders.
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ask, Cart, isOpen, Item, Kind, Menu, Order, Refused } from "@/lib/ordering";
+import { ask, Cart, Declined, isFood, isOpen, Item, Menu, Order, Refused } from "@/lib/ordering";
 import {
-  Baskets, emptyBasket, forgetLast, isFrontDesk, Items, newKey, OpenOrder,
-  readBaskets, readOpen, readRoom, saveBaskets, saveOpen, saveRoom,
+  Basket, emptyBasket, forgetLast, isFrontDesk, Items, newKey, OpenOrder,
+  readBasket, readOpen, readRoom, saveBasket, saveOpen, saveRoom,
 } from "@/lib/phone";
 import { track } from "@/lib/track";
 
@@ -19,8 +19,10 @@ function useOrdering() {
   const room = params.get("room")?.trim() ?? "";
   const [menu, setMenu] = useState<Menu | null>(null);
   const [menuFailed, setMenuFailed] = useState(false);
-  const [baskets, setBaskets] = useState<Baskets>(readBaskets);
+  const [ahead, setAhead] = useState(0); // the server's clock against this phone's, in ms
+  const [basket, setBasket] = useState<Basket>(readBasket);
   const [orders, setOrders] = useState<Order[] | null>(null);
+  const [declined, setDeclined] = useState<Declined[]>([]);
   const [ordersState, setOrdersState] = useState<"loading" | "confirm" | "failed" | "ready">("loading");
   const [open, setOpen] = useState<OpenOrder[]>(readOpen);
   const [ends, setEnds] = useState<number | null>(null); // the check-out, on this phone's clock
@@ -40,7 +42,9 @@ function useOrdering() {
     if (!room) return;
     setMenuFailed(false);
     try {
-      setMenu(await ask<Menu>(room, "menu"));
+      const answer = await ask<Menu>(room, "menu");
+      setMenu(answer);
+      if (answer.services) setAhead(answer.services.now - Date.now());
     } catch (error) {
       console.log(error);
       setMenuFailed(true);
@@ -56,14 +60,16 @@ function useOrdering() {
     if (!room) return;
     const asked = Date.now();
     try {
-      const answer = await ask<{ ok: true; orders: Order[]; left: number } | Refused>(room, "orders");
+      const answer = await ask<{ ok: true; orders: Order[]; refused?: Declined[]; left: number } | Refused>(room, "orders");
       if (!answer.ok) {
         // Nobody is confirmed, or the stay is over. Then nothing of an earlier order counts any more.
         setOrders(null);
+        setDeclined([]);
         if (readOpen().some((one) => one.at < asked)) remember(readOpen().filter((one) => one.at >= asked));
         return setOrdersState("confirm");
       }
       setOrders(answer.orders);
+      setDeclined(answer.refused ?? []);
       setEnds(Date.now() + answer.left);
       setOrdersState("ready");
 
@@ -90,7 +96,7 @@ function useOrdering() {
   const waiting = orders?.some(isOpen) ?? false;
   // For "Order again": the newest food order of this stay. The server only knows orders that were not
   // rejected, and only answers while the stay is on. The front desk's phone is nobody's.
-  const last = useMemo(() => (isFrontDesk() ? undefined : orders?.find((order) => order.kind === "food")), [orders]);
+  const last = useMemo(() => (isFrontDesk() ? undefined : orders?.find(isFood)), [orders]);
   useEffect(() => {
     const look = (work: () => void) => () => document.visibilityState === "visible" && work();
     const menuTimer = setInterval(look(loadMenu), MENU_AGE);
@@ -115,6 +121,7 @@ function useOrdering() {
       if (Date.now() < ends) return;
       setEnds(null);
       setOrders(null);
+      setDeclined([]);
       setOrdersState("loading");
       loadOrders();
       loadMenu();
@@ -127,18 +134,18 @@ function useOrdering() {
     };
   }, [ends, loadMenu, loadOrders]);
 
-  const change = useCallback((kind: Kind, work: (basket: Baskets[Kind]) => Baskets[Kind]) => {
-    setBaskets((before) => {
-      const after = { ...before, [kind]: work(before[kind]) };
-      saveBaskets(after);
+  const change = useCallback((work: (basket: Basket) => Basket) => {
+    setBasket((before) => {
+      const after = work(before);
+      saveBasket(after);
       return after;
     });
   }, []);
 
   // A changed cart is a new order, so it gets a new key.
   const putAll = useCallback(
-    (kind: Kind, wanted: Items) =>
-      change(kind, (basket) => {
+    (wanted: Items) =>
+      change((basket) => {
         const items = { ...basket.items, ...wanted };
         Object.keys(items).forEach((id) => {
           if (items[id] < 1) delete items[id];
@@ -148,60 +155,62 @@ function useOrdering() {
       }),
     [change]
   );
-  const setNote = useCallback((kind: Kind, note: string) => change(kind, (basket) => ({ ...basket, note })), [change]);
-  const empty = useCallback((kind: Kind) => change(kind, emptyBasket), [change]);
+  const setNote = useCallback((note: string) => change((basket) => ({ ...basket, note })), [change]);
 
-  const find = useCallback(
-    (id: string): Item | undefined => menu?.dishes.find((dish) => dish.id === id) ?? menu?.essentials.find((item) => item.id === id),
-    [menu]
-  );
+  const find = useCallback((id: string): Item | undefined => menu?.dishes.find((dish) => dish.id === id), [menu]);
 
   // `where` is for Google Analytics: "Menu", "Cart", "Bestsellers in the cart", "Order again", "Snack card",
   // "Sold out" or "Email".
   const add = useCallback(
-    (kind: Kind, item: Item, by: number, where: string) => {
-      const now = baskets[kind].items[item.id] ?? 0;
+    (item: Item, by: number, where: string) => {
+      const now = basket.items[item.id] ?? 0;
       const next = Math.max(0, Math.min(now + by, MAX));
       if (next === now) return;
-      putAll(kind, { [item.id]: next });
+      putAll({ [item.id]: next });
       if (next > now) track.dishAdded(forGoogle(item), where, next - now);
       else track.dishRemoved(forGoogle(item), where, now - next);
     },
-    [baskets, putAll]
+    [basket, putAll]
   );
 
   // At least so many of each in the cart.
   const fill = useCallback(
-    (kind: Kind, items: Items, where: string) => {
+    (items: Items, where: string) => {
       const wanted: Items = {};
       Object.entries(items).forEach(([id, qty]) => {
-        const have = baskets[kind].items[id] ?? 0;
+        const have = basket.items[id] ?? 0;
         const item = find(id);
         if (qty <= have) return;
         wanted[id] = qty;
         if (item) track.dishAdded(forGoogle(item), where, qty - have);
       });
-      putAll(kind, wanted);
+      putAll(wanted);
     },
-    [baskets, find, putAll]
+    [basket, find, putAll]
   );
   const orderAgain = useCallback(
-    (kind: Kind, items: Items) => {
-      fill(kind, items, "Order again");
-      router.push(link("/cart", kind === "essentials" ? "&kind=essentials" : ""));
+    (items: Items) => {
+      fill(items, "Order again");
+      router.push(link("/cart"));
     },
     [fill, link, router]
   );
 
   const placed = useCallback(
-    (kind: Kind, id: string, cart: Cart) => {
-      remember([...readOpen().filter((one) => !one.rejected), { id, kind, offer: cart.offer?.title ?? null, at: Date.now() }]);
-      empty(kind);
+    (id: string, cart: Cart) => {
+      remember([...readOpen().filter((one) => !one.rejected), { id, kind: "food", offer: cart.offer?.title ?? null, at: Date.now() }]);
+      change(emptyBasket);
       loadOrders();
       loadMenu(); // an offer may be used up now
     },
-    [empty, loadMenu, loadOrders, remember]
+    [change, loadMenu, loadOrders, remember]
   );
+
+  // A request is on its way. The page with the orders waits for it, so that nobody sends it again.
+  const requested = useCallback(() => {
+    setOrdersState("loading");
+    loadOrders();
+  }, [loadOrders]);
 
   // Somebody was confirmed on this phone. An order of whoever used it before is not theirs.
   const confirmed = useCallback(() => {
@@ -213,12 +222,12 @@ function useOrdering() {
 
   return useMemo(
     () => ({
-      room, link, menu, menuFailed, loadMenu, find, baskets, add, putAll, fill, setNote, orderAgain,
-      orders, ordersState, loadOrders, last, placed, confirmed,
+      room, link, menu, menuFailed, loadMenu, ahead, find, basket, add, putAll, fill, setNote, orderAgain,
+      orders, declined, ordersState, loadOrders, last, placed, requested, confirmed,
       rejected: (orders && open.find((one) => one.rejected)) ?? null, // only once the server says that the stay is on
       forgetRejected: () => remember(readOpen().filter((one) => !one.rejected)),
     }),
-    [room, link, menu, menuFailed, loadMenu, find, baskets, add, putAll, fill, setNote, orderAgain, orders, ordersState, loadOrders, last, placed, confirmed, open, remember]
+    [room, link, menu, menuFailed, loadMenu, ahead, find, basket, add, putAll, fill, setNote, orderAgain, orders, declined, ordersState, loadOrders, last, placed, requested, confirmed, open, remember]
   );
 }
 

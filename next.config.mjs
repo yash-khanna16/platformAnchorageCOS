@@ -1,7 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // The old names of two pages. Open phones and old emails may still have them.
+  // The old names of some pages. Open phones and old emails may still have them.
   redirects: async () => [
+    { source: "/essentials", destination: "/services", permanent: false },
+    { source: "/cart", has: [{ type: "query", key: "kind", value: "essentials" }], destination: "/services", permanent: false },
     { source: "/timeline", destination: "/stay", permanent: false },
     { source: "/account", destination: "/orders", permanent: false },
   ],

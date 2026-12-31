@@ -2,13 +2,13 @@
 // "Confirm it's you". Different people share a room, so a guest is asked once per stay: for the
 // last 4 digits of the mobile number on the booking, or for a code sent to the email on it.
 import { ChevronRight } from "@mui/icons-material";
-import { Modal } from "@mui/joy";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useRef, useState } from "react";
 import { ask, FRONT_DESK_LINK, Refused } from "@/lib/ordering";
 import { track } from "@/lib/track";
 import { useShared } from "./OrderingProvider";
 import { Button, CallButton } from "./parts";
+import Sheet from "./Sheet";
 
 type Step = "number" | "paused" | "email" | "code" | "who" | "notYet" | "ended";
 type Confirmed = { ok: true; name: string } | Refused;
@@ -59,24 +59,6 @@ function Digits({ count, value, onChange, bad, label, field }: { count: 4 | 6; v
   );
 }
 
-// How much of the screen the phone's keyboard covers, on phones where it lies over the page.
-function useKeyboard() {
-  const [covered, setCovered] = useState(0);
-  useEffect(() => {
-    const view = window.visualViewport;
-    if (!view) return;
-    const look = () => setCovered(Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop)));
-    look();
-    view.addEventListener("resize", look);
-    view.addEventListener("scroll", look);
-    return () => {
-      view.removeEventListener("resize", look);
-      view.removeEventListener("scroll", look);
-    };
-  }, []);
-  return covered;
-}
-
 type Props = {
   button: string; // what happens next, for example "Place Order · ₹179"
   onConfirmed: () => Promise<void> | void;
@@ -86,6 +68,7 @@ type Props = {
 export default function ConfirmSheet({ button, onConfirmed, onClose }: Props) {
   const { room, confirmed } = useShared();
   const router = useRouter();
+  const services = usePathname() === "/services";
   const [step, setStep] = useState<Step>("number");
   const [digits, setDigits] = useState("");
   const [email, setEmail] = useState("");
@@ -100,7 +83,6 @@ export default function ConfirmSheet({ button, onConfirmed, onClose }: Props) {
   const [now, setNow] = useState(Date.now);
   const [busy, setBusy] = useState(false);
   const field = useRef<HTMLInputElement>(null);
-  const covered = useKeyboard();
 
   useEffect(() => {
     track.signInShown();
@@ -225,8 +207,7 @@ export default function ConfirmSheet({ button, onConfirmed, onClose }: Props) {
   const waitText = `Send a new code in ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, "0")}`;
   const waiting = <div className="flex min-h-11 items-center px-2 text-[15px] font-semibold text-gray-600">{waitText}</div>;
 
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
+  const submit = () => {
     if (step === "number") return bad ? again(setDigits) : tryNumber();
     if (step === "email") return sendCode();
     if (step === "code") return dead ? wait === 0 && sendCode() : bad ? again(setCode) : tryCode();
@@ -241,7 +222,7 @@ export default function ConfirmSheet({ button, onConfirmed, onClose }: Props) {
         {problem && <Problem>{problem}</Problem>}
         <Button type="submit" busy={busy} className="mt-1">{bad ? "Try again" : button}</Button>
         <Button look={bad ? "line" : "text"} low disabled={false} onClick={() => go("email")}>{bad ? "Email me a code" : "Email me a code instead"}</Button>
-        {bad && <Two><Small onClick={() => router.push("/?to=cart")}>Change the room</Small><SmallCall /></Two>}
+        {bad && <Two><Small onClick={() => router.push(services ? "/?to=services" : "/?to=cart")}>Change the room</Small><SmallCall /></Two>}
       </>
     ),
     paused: (
@@ -330,12 +311,8 @@ export default function ConfirmSheet({ button, onConfirmed, onClose }: Props) {
   };
 
   return (
-    <Modal open onClose={() => !busy && onClose()} aria-labelledby="confirm-title" slotProps={{ backdrop: { sx: { backdropFilter: "none" } } }}>
-      <div className="pointer-events-none fixed inset-0 flex items-end justify-center font-montserrat outline-none" style={{ paddingBottom: covered }}>
-        <form noValidate onSubmit={submit} className="pointer-events-auto flex max-h-full w-full max-w-xl flex-col gap-3 overflow-y-auto rounded-t-3xl bg-white px-5 pb-6 pt-[26px] text-gray-800">
-          {screens[step]}
-        </form>
-      </div>
-    </Modal>
+    <Sheet titleId="confirm-title" onClose={() => !busy && onClose()} onSubmit={submit}>
+      {screens[step]}
+    </Sheet>
   );
 }

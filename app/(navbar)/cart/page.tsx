@@ -1,25 +1,17 @@
 "use client";
-// The cart of food, or of essentials with ?kind=essentials. The server prices it after every
-// change; this page only shows the answer.
+// The server prices the cart after every change; this page only shows the answer.
 import { AccessTime, Add, CheckCircle, EditNote } from "@mui/icons-material";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ask, Cart, Item, Kind, listed, Refused, rupees } from "@/lib/ordering";
+import { ask, Cart, Item, listed, Refused, rupees } from "@/lib/ordering";
 import { track } from "@/lib/track";
 import ConfirmSheet from "../ConfirmSheet";
 import { forGoogle, useShared } from "../OrderingProvider";
-import { Button, Card, DidNotLoad, Failure, FrontDesk, Loading, Mark, Nothing, Notice, Page, Picture, Stepper, TopBar } from "../parts";
+import { Button, Card, DidNotLoad, Failure, FrontDesk, Loading, Mark, Nothing, Notice, Page, Picture, Row, Stepper, TopBar } from "../parts";
 import { giftOf, snacksOf, SnackTiles } from "../snacks";
 
 // With the total as it is now, because a guest may go on changing the cart under the message.
 type Message = (total: number) => { title: string; text: string; out?: boolean };
-
-const Row = ({ left, right, className = "text-sm font-medium" }: { left: string; right: string; className?: string }) => (
-  <div className={`flex justify-between gap-3 leading-[22px] ${className}`}>
-    <span className="min-w-0 break-words">{left}</span>
-    <span className="shrink-0">{right}</span>
-  </div>
-);
 
 // What was taken out, for example "French fries just sold out".
 function takenOut(cart: Cart): Message {
@@ -54,13 +46,11 @@ function linesForGoogle(cart: Cart, find: (id: string) => Item | undefined) {
   });
 }
 
-function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
-  const { room, link, menu, find, baskets, add, putAll, setNote, placed, loadMenu } = useShared();
+function YourCart({ start }: { start: Message | null }) {
+  const { room, link, menu, find, basket, add, putAll, setNote, placed, loadMenu } = useShared();
   const router = useRouter();
-  const basket = baskets[kind];
   const wanted = JSON.stringify(Object.entries(basket.items).map(([id, qty]) => ({ id, qty })));
   const empty = wanted === "[]";
-  const food = kind === "food";
 
   const [cart, setCart] = useState<Cart | null>(null);
   const [fits, setFits] = useState(""); // the cart that the answer on the screen belongs to
@@ -84,7 +74,7 @@ function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
         track.orderNotAvailable(answer.out.map((one) => ({ name: one.name ?? "A deleted dish" })));
         const message = takenOut(answer);
         setMessage(() => message);
-        putAll(kind, Object.fromEntries(answer.out.map((one) => [one.id, 0])));
+        putAll(Object.fromEntries(answer.out.map((one) => [one.id, 0])));
         loadMenu();
       }
       const title = answer.offer?.title ?? "";
@@ -98,13 +88,13 @@ function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
         track.cartShown(linesForGoogle(answer, find), answer.total, title);
       }
     },
-    [find, kind, loadMenu, putAll]
+    [find, loadMenu, putAll]
   );
   const showNow = useRef(show);
   showNow.current = show;
 
   // A new phase of the day changes what can be ordered, so the cart is asked for again.
-  const phase = food ? `${menu?.phase} ${menu?.until}` : "";
+  const phase = `${menu?.phase} ${menu?.until}`;
   const first = useRef(true);
   useEffect(() => {
     if (empty) return;
@@ -112,7 +102,7 @@ function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
     const timer = setTimeout(
       async () => {
         try {
-          const answer = await ask<Cart>(room, "cart", { kind, items: JSON.parse(wanted) });
+          const answer = await ask<Cart>(room, "cart", { kind: "food", items: JSON.parse(wanted) });
           if (old || busy.current) return;
           setFailed((was) => (was === "total" ? "" : was));
           showNow.current(answer, wanted);
@@ -128,7 +118,7 @@ function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
       old = true;
       clearTimeout(timer);
     };
-  }, [room, kind, wanted, empty, phase, round]);
+  }, [room, wanted, empty, phase, round]);
 
   // Coming back to the app after a while.
   useEffect(() => {
@@ -149,16 +139,16 @@ function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
     const dishes = linesForGoogle(cart, find);
     try {
       const answer = await ask<{ ok: true; order: string } | Refused>(room, "order", {
-        kind,
+        kind: "food",
         items: cart.lines.map(({ id, qty }) => ({ id, qty })),
         key: basket.key,
-        note: food || !basket.note.trim() ? basket.note : `When: ${basket.note.trim()}`,
+        note: basket.note,
         expect: cart.total,
       });
       if (answer.ok) {
         left.current = true;
         track.orderPlaced(answer.order, dishes, cart.total, cart.offer?.title ?? "");
-        placed(kind, answer.order, cart);
+        placed(answer.order, cart);
         router.replace(link("/orders"));
         return;
       }
@@ -204,7 +194,7 @@ function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
     setAsking(true);
   };
 
-  const back = link(food ? "/home" : "/essentials");
+  const back = link("/home");
   const top = <TopBar title="Your Cart" back={back} />;
   const say = message?.(empty ? 0 : cart?.total ?? 0);
   const note = say && <Notice title={say.title}>{say.text}</Notice>;
@@ -217,7 +207,7 @@ function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
         <Page className="bg-shell">
           {note && <div className="p-3">{note}</div>}
           <Nothing title="Your cart is empty">
-            <Button onClick={() => router.push(back)}>{food ? "See the menu" : "See the essentials"}</Button>
+            <Button onClick={() => router.push(back)}>See the menu</Button>
           </Nothing>
         </Page>
       </>
@@ -236,25 +226,24 @@ function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
     );
   }
 
-  const closed = food && (cart.phase === "buffet" || cart.phase === "stopped");
+  const closed = cart.phase === "buffet" || cart.phase === "stopped";
   const lines = Object.entries(basket.items).flatMap(([id, qty]) => {
     // The server's line first, so that its price always belongs to the total below.
     const item = cart.lines.find((line) => line.id === id) ?? find(id);
     return item ? [{ id, qty, name: item.name, veg: item.veg, price: item.price, menuPrice: item.menuPrice }] : [];
   });
   // The snack is gone and its free dish is left: other snacks bring it along as well.
-  const treat = food && !closed && say?.out && !cart.offer ? menu?.offers.find((one) => one.free?.some(({ id }) => basket.items[id])) : undefined;
+  const treat = !closed && say?.out && !cart.offer ? menu?.offers.find((one) => one.free?.some(({ id }) => basket.items[id])) : undefined;
   const others = menu && treat ? snacksOf(menu, treat).filter((dish) => !basket.items[dish.id]) : [];
   const gift = lines.find((line) => treat?.free?.some(({ id }) => id === line.id))?.name.toLowerCase();
   // Something from a group that isn't in the cart yet comes first.
   const groups = lines.map((line) => find(line.id)?.group);
-  const more =
-    food && !closed
-      ? (menu?.dishes ?? [])
-          .filter((dish) => dish.orderable && !basket.items[dish.id])
-          .sort((a, b) => Number(groups.includes(a.group)) - Number(groups.includes(b.group)) || (a.popular || 99) - (b.popular || 99))
-          .slice(0, 4)
-      : [];
+  const more = closed
+    ? []
+    : (menu?.dishes ?? [])
+        .filter((dish) => dish.orderable && !basket.items[dish.id])
+        .sort((a, b) => Number(groups.includes(a.group)) - Number(groups.includes(b.group)) || (a.popular || 99) - (b.popular || 99))
+        .slice(0, 4);
 
   return (
     <>
@@ -284,7 +273,7 @@ function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
                   snacks={others}
                   onPick={(snack) => {
                     setMessage(null);
-                    add("food", snack, 1, "Sold out");
+                    add(snack, 1, "Sold out");
                   }}
                 />
               </Card>
@@ -300,7 +289,7 @@ function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
                   <Picture id={line.id} className="h-14 w-14 shrink-0 rounded-xl" />
                   <div className="min-w-0 flex-1">
                     <div className="flex gap-1.5">
-                      {food && <Mark veg={line.veg} />}
+                      <Mark veg={line.veg} />
                       <span className="min-w-0 break-words text-[15px] font-semibold leading-5">{line.name}</span>
                     </div>
                     <div className="text-sm font-semibold leading-5 text-gray-600">{rupees(line.menuPrice)}</div>
@@ -312,7 +301,7 @@ function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
                       name={line.name}
                       onChange={(by) => {
                         if (failed === "order") setFailed("");
-                        add(kind, { group: "", minutes: 0, text: "", ...line, ...find(line.id) }, by, "Cart");
+                        add({ group: "", minutes: 0, text: "", ...line, ...find(line.id) }, by, "Cart");
                       }}
                     />
                   </div>
@@ -326,7 +315,7 @@ function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
                     key={dish.id}
                     type="button"
                     aria-label={`Add ${dish.name}, ${rupees(dish.menuPrice)}`}
-                    onClick={() => add("food", dish, 1, "Bestsellers in the cart")}
+                    onClick={() => add(dish, 1, "Bestsellers in the cart")}
                     className="flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-gray-300 bg-white pl-2.5 pr-3.5 text-sm font-semibold"
                   >
                     <Add sx={{ fontSize: 20 }} className="text-red-600" />
@@ -335,22 +324,22 @@ function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
                 ))}
               </div>
             )}
-            {food && !noteOpen && (
+            {!noteOpen && (
               <button type="button" onClick={() => setNoteOpen(true)} className="flex h-11 items-center gap-2 text-sm font-semibold text-gray-600">
                 <EditNote sx={{ fontSize: 22 }} />
                 Add a note for the kitchen
               </button>
             )}
-            {(!food || noteOpen) && (
+            {noteOpen && (
               <label className="block border-t border-dashed border-gray-300 py-3 text-sm font-semibold leading-5 text-gray-600">
-                {food ? "Note for the kitchen" : "When do you need it?"}
+                Note for the kitchen
                 <input
                   type="text"
-                  autoFocus={food && basket.note === ""}
+                  autoFocus={basket.note === ""}
                   maxLength={400}
                   value={basket.note}
-                  onChange={(event) => setNote(kind, event.target.value)}
-                  placeholder={food ? "Less sugar, please" : "Tomorrow at 5:30 am"}
+                  onChange={(event) => setNote(event.target.value)}
+                  placeholder="Less sugar, please"
                   className="mt-1.5 h-12 w-full rounded-xl border border-gray-500 bg-white px-3.5 text-base font-medium text-gray-800 placeholder:text-gray-500"
                 />
               </label>
@@ -375,7 +364,7 @@ function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
                       onClick={() => {
                         const { id, qty, name } = one.add!;
                         const item = find(id);
-                        if (item) add("food", item, qty - (basket.items[id] ?? 0), "Cart");
+                        if (item) add(item, qty - (basket.items[id] ?? 0), "Cart");
                         track.tapped("add free", name);
                       }}
                       className="h-11 shrink-0 rounded-xl border border-red-600 bg-white px-4 text-sm font-bold text-red-600"
@@ -401,7 +390,7 @@ function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white font-montserrat">
         <div className="mx-auto flex max-w-xl flex-col gap-2.5 px-4 pb-5 pt-3">
-          {(closed || (food && !!cart.minutes)) && (
+          {(closed || !!cart.minutes) && (
             <div className="flex items-center justify-center gap-1.5 text-sm font-semibold leading-[18px] text-gray-600">
               <AccessTime sx={{ fontSize: 18 }} />
               {closed ? cart.line : `Ready in about ${cart.minutes} minutes`}
@@ -446,7 +435,7 @@ function FromEmail({ snack, free, onReady }: { snack: string; free: string; onRe
     if (paid && ordersState === "loading") return;
     done.current = true;
     // A free dish that is not on the menu at all goes along: then the cart says that it is sold out.
-    fill("food", { [snack]: 1, ...(offer ? giftOf(offer) : free && !paid ? { [free]: 1 } : {}) }, "Email");
+    fill({ [snack]: 1, ...(offer ? giftOf(offer) : free && !paid ? { [free]: 1 } : {}) }, "Email");
     router.replace(link("/cart"));
     const name = find(snack)?.name;
     onReady(
@@ -471,7 +460,6 @@ function FromEmail({ snack, free, onReady }: { snack: string; free: string; onRe
 
 export default function CartPage() {
   const params = useSearchParams();
-  const kind = params.get("kind") === "essentials" ? "essentials" : "food";
   const [picked, setPicked] = useState(() => ({ snack: params.get("snack") ?? "", free: params.get("free") ?? "" }));
   const [start, setStart] = useState<Message | null>(null);
   if (picked.snack) {
@@ -485,5 +473,5 @@ export default function CartPage() {
       />
     );
   }
-  return <CartOf key={kind} kind={kind} start={start} />;
+  return <YourCart start={start} />;
 }

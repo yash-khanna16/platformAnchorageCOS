@@ -9,7 +9,6 @@ export type Basket = {
   note: string;
   key: string; // the server never saves two orders with the same key
 };
-export type Baskets = Record<Kind, Basket>;
 
 const CART = "ordering-cart";
 const LAST = "ordering-last";
@@ -79,19 +78,20 @@ export const saveList = (list: unknown) => write("caretaker-list", list);
 
 export const emptyBasket = (): Basket => ({ items: {}, note: "", key: newKey() });
 
-export function readBaskets(): Baskets {
-  const saved = read<{ at: number; baskets: Baskets }>(CART);
-  const fresh = saved && Date.now() - saved.at < CART_LIFE ? saved.baskets : null;
-  return { food: fresh?.food ?? emptyBasket(), essentials: fresh?.essentials ?? emptyBasket() };
+// Saved as "food", because an earlier version had a second one for the essentials.
+export function readBasket(): Basket {
+  const saved = read<{ at: number; baskets: { food?: Basket } }>(CART);
+  return (saved && Date.now() - saved.at < CART_LIFE && saved.baskets.food) || emptyBasket();
 }
-export const saveBaskets = (baskets: Baskets) => write(CART, { at: Date.now(), baskets });
+export const saveBasket = (food: Basket) => write(CART, { at: Date.now(), baskets: { food } });
 
 // An earlier version kept the last order here, also after the stay. It comes from the server now.
 export const forgetLast = () => write(LAST, null);
 
-// Orders on their way. When the server does not know one any more, staff have rejected it.
+// Orders of food on their way. When the server does not know one any more, the kitchen has rejected it.
+// About a request the server itself says that it was not possible.
 export type OpenOrder = { id: string; kind: Kind; offer: string | null; at: number; rejected?: boolean };
-export const readOpen = () => read<OpenOrder[]>(OPEN) ?? [];
+export const readOpen = () => (read<OpenOrder[]>(OPEN) ?? []).filter((order) => order.kind === "food");
 export const saveOpen = (orders: OpenOrder[]) => write(OPEN, orders.length ? orders : null);
 
 export const readRoom = () => read<string>(ROOM);

@@ -1,10 +1,12 @@
 "use client";
-import { ChevronRight, DirectionsCar, Luggage, Phone, Restaurant } from "@mui/icons-material";
+import { ChevronRight, DirectionsCar, Luggage, Phone, Restaurant, RoomService } from "@mui/icons-material";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useState } from "react";
 import ThemeSwitch from "@/app/theme/ThemeSwitch";
-import { ask, dayAndTime, hours, Refused, Stay } from "@/lib/ordering";
+import { ask, dayAndTime, hours, isOpen, Refused, Stay } from "@/lib/ordering";
 import { TEA } from "@/lib/pictures";
+import { servicesOf } from "@/lib/services";
 import ConfirmSheet from "../ConfirmSheet";
 import { useShared } from "../OrderingProvider";
 import { Button, Card, FrontDesk, Page, Picture, TopBar } from "../parts";
@@ -22,7 +24,8 @@ const Small = ({ children }: { children: React.ReactNode }) => <div className="b
 const Head = ({ children }: { children: React.ReactNode }) => <h2 className="text-[17px] font-bold leading-[23px]">{children}</h2>;
 
 export default function MyStay() {
-  const { room, menu, link } = useShared();
+  const { room, menu, link, orders } = useShared();
+  const router = useRouter();
   const [stay, setStay] = useState<Stay | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "confirm" | "failed">("loading");
   const [asking, setAsking] = useState(false);
@@ -50,6 +53,9 @@ export default function MyStay() {
   const canOrder = menu?.phase === "open" || menu?.phase === "night";
   const tea = canOrder && menu.dishes.some((dish) => dish.id === TEA && dish.orderable);
   const soon = stay?.cars[0] && stay.cars[0].at - Date.now() < DAY;
+  const services = servicesOf(menu);
+  const carAsked = orders?.some((order) => isOpen(order) && order.items.some((item) => item.icon === "car"));
+  const toServices = () => router.push(link("/services"));
 
   return (
     <>
@@ -70,6 +76,15 @@ export default function MyStay() {
           )}
           {state === "ready" && stay && (
             <>
+              {stay.cars.length === 0 && !carAsked && services.some((service) => service.icon === "car") && (
+                <Card className="flex flex-col gap-3 p-4">
+                  <Line icon={<DirectionsCar sx={{ fontSize: 26 }} />}>
+                    <Head>Do you need a car?</Head>
+                    <Small>To the airport, a station or around Delhi</Small>
+                  </Line>
+                  <Button look="line" low onClick={toServices}>Book a car</Button>
+                </Card>
+              )}
               {stay.cars.length > 0 && (
                 <Card className="flex flex-col gap-3 p-4">
                   {stay.cars.map((car, at) => (
@@ -114,11 +129,12 @@ export default function MyStay() {
               </Line>
             </Card>
           )}
-          <Card>
+          <Card className="flex flex-col gap-3 p-4">
             <Line icon={<Phone />}>
               <Head>Front desk</Head>
               <Small><FrontDesk />, day and night</Small>
             </Line>
+            {services.length > 0 && <Button look="line" low onClick={toServices}><RoomService sx={{ fontSize: 20 }} />Ask in the app</Button>}
           </Card>
           <Card className="flex flex-col gap-2 p-3.5">
             <Head>The story of Anchorage</Head>

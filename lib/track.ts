@@ -79,6 +79,13 @@ export const track = {
   orderNotAvailable: (dishes: { name: string }[]) =>
     send("order_refused", () => ({ reason: `Not available now: ${dishes.map((dish) => dish.name).join(", ")}` })),
 
+  // What guests ask the front desk for. Only the service's own name goes out, never what a guest chose or wrote.
+  // One that costs something is a purchase as well.
+  serviceOpened: (service: string) => send("select_content", () => ({ content_type: "service", content_id: service })),
+  requestSent: (service: string) => send("request_sent", () => ({ content_type: "service", content_id: service })),
+  requestRefused: (service: string, reason: string) =>
+    send("request_refused", () => ({ content_type: "service", content_id: service, reason })),
+
   // How far guests get with the check-in, and what stops them.
   checkInStep: (step: "room" | "name" | "photo") => send(`check_in_${step}`),
   checkInFailed: (reason: string) => send("check_in_failed", () => ({ reason })),

@@ -2,7 +2,7 @@
 import SnowText from "@/app/snow/SnowText";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { capital, Dish, greeting, isOpen, Menu, Order, plusGst, time } from "@/lib/ordering";
+import { capital, Dish, greeting, isFood, isOpen, Menu, Order, plusGst, time } from "@/lib/ordering";
 import { readTab, writeTab } from "@/lib/phone";
 import { track } from "@/lib/track";
 import { forGoogle, useShared } from "../OrderingProvider";
@@ -25,7 +25,7 @@ function popularOf(menu: Menu): Dish[] {
 
 // The check-in leads here. The line is gone once the guest has looked at something else.
 function CheckedIn() {
-  const { room } = useShared();
+  const { room, menu } = useShared();
   const [shown, setShown] = useState(() => readTab<string>("checked-in") === room);
   useEffect(() => {
     const forget = () => writeTab("checked-in", null);
@@ -40,7 +40,9 @@ function CheckedIn() {
       forget();
     };
   }, []);
-  return shown ? <Good title={`You're checked in to room ${room}`} /> : null;
+  return shown ? (
+    <Good title={`You're checked in to room ${room}`}>{!!menu?.services?.groups.length && "Need towels, cleaning or a car? Tap Services."}</Good>
+  ) : null;
 }
 
 function Head({ menu }: { menu: Menu | null }) {
@@ -79,7 +81,7 @@ function LastOrderCard({ menu }: { menu: Menu }) {
         </div>
         <Plates ids={dishes.map((dish) => dish.id)} soft />
       </div>
-      <Button low onClick={() => orderAgain("food", items)}>Order again · {plusGst(total)}</Button>
+      <Button low onClick={() => orderAgain(items)}>Order again · {plusGst(total)}</Button>
     </section>
   );
 }
@@ -108,7 +110,7 @@ function AtBuffet() {
 }
 
 const stripText = (order: Order) =>
-  `${stepName(order)}${order.kind === "food" && order.ready && order.ready > Date.now() ? ` · about ${time(order.ready)}` : ""}`;
+  `${stepName(order)}${order.ready && order.ready > Date.now() ? ` · about ${time(order.ready)}` : ""}`;
 
 export default function Food() {
   return (
@@ -120,9 +122,9 @@ export default function Food() {
 }
 
 function Screen() {
-  const { menu, menuFailed, loadMenu, baskets, orders, rejected, last } = useShared();
+  const { menu, menuFailed, loadMenu, basket, orders, rejected, last } = useShared();
   const [group, setGroup] = useState(POPULAR);
-  const cartEmpty = Object.keys(baskets.food.items).length === 0;
+  const cartEmpty = Object.keys(basket.items).length === 0;
   const [cameEmpty] = useState(cartEmpty); // so that the snack card does not go away under a finger that adds a dish
   const [vegOnly, setVegOnly] = useState(false);
 
@@ -149,7 +151,7 @@ function Screen() {
   }
 
   const shut = menu.phase === "buffet" || menu.phase === "stopped";
-  const open = orders?.find(isOpen);
+  const open = orders?.find((order) => isFood(order) && isOpen(order));
   const showLast =
     !shut && cartEmpty && !open && chosen === POPULAR && dishesAgain(menu, last).length > 0;
   const inGroup =
@@ -231,13 +233,13 @@ function Screen() {
         )}
         <ul>
           {shown.map((dish) => (
-            <DishRow key={dish.id} item={dish} kind="food" closed={dish.orderable ? null : dish.from ? `From ${dish.from}` : "Closed"} />
+            <DishRow key={dish.id} item={dish} closed={dish.orderable ? null : dish.from ? `From ${dish.from}` : "Closed"} />
           ))}
         </ul>
       </div>
 
       {!cartEmpty ? (
-        <CartBar kind="food" />
+        <CartBar />
       ) : rejected ? (
         <OrderStrip text="Your order was cancelled" stopped />
       ) : (
