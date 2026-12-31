@@ -23,6 +23,7 @@ function useOrdering() {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [ordersState, setOrdersState] = useState<"loading" | "confirm" | "failed" | "ready">("loading");
   const [open, setOpen] = useState<OpenOrder[]>(readOpen);
+  const [ends, setEnds] = useState<number | null>(null); // the check-out, on this phone's clock
   useEffect(forgetLast, []);
 
   // Inside the app only the room goes along, never the tags of a QR code or an email.
@@ -55,7 +56,7 @@ function useOrdering() {
     if (!room) return;
     const asked = Date.now();
     try {
-      const answer = await ask<{ ok: true; orders: Order[] } | Refused>(room, "orders");
+      const answer = await ask<{ ok: true; orders: Order[]; left: number } | Refused>(room, "orders");
       if (!answer.ok) {
         // Nobody is confirmed, or the stay is over. Then nothing of an earlier order counts any more.
         setOrders(null);
@@ -63,6 +64,7 @@ function useOrdering() {
         return setOrdersState("confirm");
       }
       setOrders(answer.orders);
+      setEnds(Date.now() + answer.left);
       setOrdersState("ready");
 
       // An answer that was asked for before an order was placed can't know that order.
@@ -104,6 +106,26 @@ function useOrdering() {
       document.removeEventListener("visibilitychange", back);
     };
   }, [loadMenu, loadOrders, waiting]);
+
+  // A page can stay open past the check-out. Then everything of the stay goes at once, also on a slow
+  // line, and the server is asked if it goes on after all.
+  useEffect(() => {
+    if (!ends) return;
+    const look = () => {
+      if (Date.now() < ends) return;
+      setEnds(null);
+      setOrders(null);
+      setOrdersState("loading");
+      loadOrders();
+      loadMenu();
+    };
+    const timer = setInterval(look, 20 * 1000);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [ends, loadMenu, loadOrders]);
 
   const change = useCallback((kind: Kind, work: (basket: Baskets[Kind]) => Baskets[Kind]) => {
     setBaskets((before) => {
@@ -185,7 +207,7 @@ function useOrdering() {
     () => ({
       room, link, menu, menuFailed, loadMenu, find, baskets, add, putAll, setNote, orderAgain,
       orders, ordersState, loadOrders, last, placed, confirmed,
-      rejected: open.find((one) => one.rejected) ?? null,
+      rejected: (orders && open.find((one) => one.rejected)) ?? null, // only once the server says that the stay is on
       forgetRejected: () => remember(readOpen().filter((one) => !one.rejected)),
     }),
     [room, link, menu, menuFailed, loadMenu, find, baskets, add, putAll, setNote, orderAgain, orders, ordersState, loadOrders, last, placed, confirmed, open, remember]
