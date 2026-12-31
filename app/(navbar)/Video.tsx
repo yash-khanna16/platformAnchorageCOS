@@ -144,7 +144,7 @@ export default function Video() {
 
   return (
     <>
-      <div ref={box} className="relative aspect-video overflow-hidden rounded-[14px] bg-gray-900">
+      <div ref={box} data-snow-off={step === "picture" || step === "trying" ? undefined : ""} className="relative aspect-video overflow-hidden rounded-[14px] bg-gray-900">
         {byItself && <div ref={place} className="h-full w-full" />}
         {step === "tapped" && <iframe {...frame} src={address()} allowFullScreen className="h-full w-full" />}
         {(step === "picture" || step === "trying") && (
