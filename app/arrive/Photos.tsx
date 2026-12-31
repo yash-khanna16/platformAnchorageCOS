@@ -6,7 +6,7 @@
 import { AccessTime, CheckCircle, PhotoCamera } from "@mui/icons-material";
 import { CircularProgress } from "@mui/joy";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { keep, readKept } from "@/lib/keep";
+import { allKept, keep, readKept } from "@/lib/keep";
 import { ask, noAnswer, Refused } from "@/lib/ordering";
 import { track } from "@/lib/track";
 import { Button, Notice } from "../(navbar)/parts";
@@ -109,6 +109,9 @@ export default function Photos({ code, person, hello, onDone, onGone }: Props) {
     let small: Blob | undefined;
 
     async function photo(file: Blob) {
+      // Kept first, because making it smaller takes a slow phone two seconds, and the phone may close
+      // this page as soon as the camera is open again.
+      await allKept();
       small ??= await smaller(file as File);
       if (unwanted.signal.aborted) return;
       const address = `link/photo?${new URLSearchParams({ code, person: person.id })}`;
