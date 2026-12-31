@@ -22,7 +22,8 @@ const mayStart = () => {
 };
 
 // "picture" until the guest taps it ("tapped") or the video starts by itself, without sound, once it is in view.
-// While it loads ("trying") the picture stays, and it comes back when the video doesn't start.
+// Until it plays ("trying") the picture stays. An iPhone in Low Power Mode lets no video start by itself,
+// so there it stays until the guest taps it, and the tap starts the player that is already waiting behind it.
 type Step = "picture" | "trying" | "silent" | "sound" | "tapped";
 
 export default function Video() {
@@ -31,7 +32,8 @@ export default function Video() {
   const box = useRef<HTMLDivElement>(null);
   const place = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLIFrameElement | null>(null);
-  const gaveUp = useRef(false);
+  const ready = useRef(false); // the player answers
+  const gaveUp = useRef(false); // it never did
   const seen = useRef(false); // inView, for the player's messages
   const stopped = useRef(false); // by the guest, so it doesn't start again by itself
 
@@ -70,8 +72,8 @@ export default function Video() {
         window.removeEventListener("load", soon);
       };
     }
-    if (step === "trying" && !inView) setStep("picture");
-    if (step === "silent" && !stopped.current) tell(inView ? "playVideo" : "pauseVideo");
+    if (step === "trying" && !inView && !ready.current) setStep("picture");
+    if ((step === "silent" && !stopped.current) || (step === "trying" && ready.current)) tell(inView ? "playVideo" : "pauseVideo");
   }, [step, inView]);
 
   const byItself = step === "trying" || step === "silent" || step === "sound";
@@ -87,7 +89,7 @@ export default function Video() {
     player.current = iframe;
 
     let started = false;
-    let pause: ReturnType<typeof setTimeout>;
+    let change: ReturnType<typeof setTimeout>;
     const hello = setInterval(() => iframe.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: ID }), YOUTUBE), 250);
     const patience = setTimeout(() => {
       gaveUp.current = true;
@@ -101,30 +103,39 @@ export default function Video() {
         info = JSON.parse(message.data).info;
       } catch {}
       clearInterval(hello);
+      clearTimeout(patience);
+      ready.current = true;
       if (!info || typeof info !== "object") return;
-      if (info.playerState !== undefined) clearTimeout(pause);
+      // Both count only when they last: a blocked start can say "playing" for a moment, and a phone that
+      // is being locked can pause the video before the page hears of it.
+      if (info.playerState !== undefined) clearTimeout(change);
       if (info.playerState === PLAYING) {
         stopped.current = false;
-        if (!started) {
+        change = setTimeout(() => {
           started = true;
-          clearTimeout(patience);
-          setStep("silent");
-        }
+          setStep((now) => (now === "trying" ? "silent" : now));
+        }, 300);
       }
-      // Still in view a moment later: then the guest paused it, and not the phone that was just locked.
-      if (info.playerState === PAUSED && started) pause = setTimeout(() => { stopped.current = seen.current; }, 500);
+      if (info.playerState === PAUSED && started) change = setTimeout(() => { stopped.current = seen.current; }, 500);
       if (info.muted === false && started) setStep("sound"); // the guest can also use YouTube's own button
     };
     window.addEventListener("message", heard);
     return () => {
       clearInterval(hello);
       clearTimeout(patience);
-      clearTimeout(pause);
+      clearTimeout(change);
       window.removeEventListener("message", heard);
       root.replaceChildren();
       player.current = null;
+      ready.current = false;
     };
   }, [byItself]);
+
+  const withSound = () => {
+    tell("unMute");
+    tell("playVideo");
+    setStep("sound");
+  };
 
   // Counts only guests who chose to watch.
   useEffect(() => {
@@ -137,7 +148,7 @@ export default function Video() {
         {byItself && <div ref={place} className="h-full w-full" />}
         {step === "tapped" && <iframe {...frame} src={address()} allowFullScreen className="h-full w-full" />}
         {(step === "picture" || step === "trying") && (
-          <button type="button" aria-label="Play the video" onClick={() => setStep("tapped")} className="absolute inset-0 block h-full w-full">
+          <button type="button" aria-label="Play the video" onClick={() => (ready.current ? withSound() : setStep("tapped"))} className="absolute inset-0 block h-full w-full">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/podcast.webp" alt="" loading="lazy" className="h-full w-full object-cover" />
             <span className="absolute left-1/2 top-1/2 -ml-9 -mt-[25px] flex h-[50px] w-[72px] items-center justify-center rounded-[14px] bg-red-600 text-white">
@@ -155,11 +166,7 @@ export default function Video() {
         {step === "silent" && (
           <button
             type="button"
-            onClick={() => {
-              tell("unMute");
-              tell("playVideo");
-              setStep("sound");
-            }}
+            onClick={withSound}
             className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-red-600 px-4 text-sm font-semibold text-white"
           >
             <VolumeUp sx={{ fontSize: 20 }} />
