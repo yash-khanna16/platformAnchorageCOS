@@ -1,4 +1,5 @@
 // The building blocks of the check-in and of the meals.
+import { Lock } from "@mui/icons-material";
 import React, { useEffect, useRef } from "react";
 import { Failure } from "../(navbar)/parts";
 
@@ -18,6 +19,13 @@ export const Middle = ({ children }: { children: React.ReactNode }) => (
 
 export const Help = ({ children }: { children: React.ReactNode }) => <p className="text-sm leading-5 text-gray-600">{children}</p>;
 export const Problem = ({ children }: { children: React.ReactNode }) => <p role="alert" className="break-words text-sm font-semibold leading-5 text-red-700">{children}</p>;
+
+export const Stored = () => (
+  <p className="-mx-2 flex items-center justify-center gap-1.5 text-[13px] leading-[18px] text-gray-600 [text-wrap:balance]">
+    <Lock sx={{ fontSize: 16 }} />
+    Stored securely, deleted 15 days after your stay
+  </p>
+);
 
 export const NotMarked = () => (
   <Failure title="Not marked yet">

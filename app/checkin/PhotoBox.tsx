@@ -7,15 +7,20 @@ const box = "flex h-[132px] w-full flex-col overflow-hidden rounded-2xl";
 const middle = `${box} items-center justify-center gap-1 px-2 text-center`;
 const Name = ({ children }: { children: React.ReactNode }) => <span className="text-base font-bold leading-[22px]">{children}</span>;
 
-function Picture({ picture }: { picture: Blob }) {
+// A sign in place of a file that is not here or that the phone can't show, such as a PDF.
+export function Picture({ picture }: { picture?: Blob }) {
   const [address, setAddress] = useState("");
+  const [shown, setShown] = useState(true);
   useEffect(() => {
+    if (!picture) return;
     const made = URL.createObjectURL(picture);
     setAddress(made);
+    setShown(true);
     return () => URL.revokeObjectURL(made);
   }, [picture]);
+  if (!picture || !shown) return <Badge sx={{ fontSize: 40 }} />;
   // eslint-disable-next-line @next/next/no-img-element
-  return address ? <img src={address} alt="" className="h-full w-full object-cover" /> : null;
+  return address ? <img src={address} alt="" onError={() => setShown(false)} className="h-full w-full object-cover" /> : null;
 }
 
 type Props = { name: string; shot: Shot; onChoose: (file: File) => void };
@@ -51,7 +56,7 @@ export default function PhotoBox({ name, shot, onChoose }: Props) {
       {shot.state === "sent" && (
         <div className={`${box} border border-gray-300`}>
           <div className="flex h-[84px] items-center justify-center bg-gray-100 text-gray-600">
-            {shot.picture ? <Picture picture={shot.picture} /> : <Badge sx={{ fontSize: 40 }} />}
+            <Picture picture={shot.picture} />
           </div>
           <div className="flex flex-1 items-center gap-[5px] pl-2.5">
             <CheckCircle sx={{ fontSize: 20 }} className="text-green-700" />

@@ -1,10 +1,9 @@
-import { Lock } from "@mui/icons-material";
 import React, { useEffect, useRef, useState } from "react";
 import { Button, Failure } from "../(navbar)/parts";
 import { ask, Person, Refused } from "@/lib/ordering";
 import { track } from "@/lib/track";
 import type { Entered, Side } from "./CheckIn";
-import { field, Help, Problem, Title } from "./parts";
+import { field, Help, Problem, Stored, Title } from "./parts";
 import PhotoBox, { Shot } from "./PhotoBox";
 import { smaller } from "./smaller";
 
@@ -210,10 +209,7 @@ export default function IdStep({ own, room, person, entered, onChange, onGone, o
       <Button type="submit" busy={busy} disabled={!ready}>{unfinished ? "Try again" : "Finish check-in"}</Button>
       {unfinished && deskHelps}
 
-      <p className="-mx-2 flex items-center justify-center gap-1.5 text-[13px] leading-[18px] text-gray-600 [text-wrap:balance]">
-        <Lock sx={{ fontSize: 16 }} />
-        Stored securely, deleted 15 days after your stay
-      </p>
+      <Stored />
     </form>
   );
 }

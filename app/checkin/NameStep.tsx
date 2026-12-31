@@ -8,7 +8,7 @@ import { Help, NotMarked, Title } from "./parts";
 
 type RowProps = { name: string; under?: string; came?: boolean; busy?: boolean; onClick: () => void };
 
-const Row = ({ name, under, came, busy, onClick }: RowProps) => (
+export const Row = ({ name, under, came, busy, onClick }: RowProps) => (
   <button
     type="button"
     aria-busy={busy || undefined}

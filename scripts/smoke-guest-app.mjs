@@ -56,5 +56,11 @@ check("the card at the buffet opens", card.text.includes("Your room number"), `g
 const photo = await fetch(`${base}/api/ordering/checkin/photo?person=check`, { method: "POST", headers: { "content-type": "image/jpeg", room: "check" }, body: "x" }).then((res) => res.json()).catch(() => null);
 check("a photo from a stranger is refused", photo?.reason === "gone", JSON.stringify(photo));
 
+// The personal link of a message: the phone keeps the code and goes on to a page without it.
+const link = await fetch(`${base}/g/check`, { redirect: "manual" }).catch(() => null);
+check("a personal link goes on without its code", link?.status === 307 && link.headers.get("location").startsWith("/arrive?"), `got ${link?.status}`);
+const over = await get(`${base}/arrive`, { cookie: "link=check" });
+check("a link that is over says so", over.text.includes("This link no longer works"), `got ${over.status}: release the server part first`);
+
 console.log(failed ? `\n${failed} check(s) failed. Do not swap this container in.` : "\nAll good.");
 process.exit(failed ? 1 : 0);

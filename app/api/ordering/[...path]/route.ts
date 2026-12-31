@@ -11,7 +11,7 @@ const COOKIE = "guest";
 const COOKIE_PATH = "/api/ordering";
 const READS = ["menu", "orders", "stay", "checkin", "meal", "snow"];
 const WRITES = [
-  "cart", "order", "request", "confirm", "code", "code/check", "rate", "checkin",
+  "cart", "order", "request", "confirm", "code", "code/check", "rate", "checkin", "link", "link/checkin",
   "meal/came", "meal/undo", "meal/ask", "meal/answer", "meal/stop",
 ];
 

@@ -89,9 +89,9 @@ export const saveBasket = (food: Basket) => write(CART, { at: Date.now(), basket
 export const forgetLast = () => write(LAST, null);
 
 // Orders of food on their way. When the server does not know one any more, the kitchen has rejected it.
-// About a request the server itself says that it was not possible.
+// About a request the server itself says that it was not possible. After a day it is one of an earlier stay.
 export type OpenOrder = { id: string; kind: Kind; offer: string | null; at: number; rejected?: boolean };
-export const readOpen = () => (read<OpenOrder[]>(OPEN) ?? []).filter((order) => order.kind === "food");
+export const readOpen = () => (read<OpenOrder[]>(OPEN) ?? []).filter((order) => order.kind === "food" && order.at > Date.now() - DAY);
 export const saveOpen = (orders: OpenOrder[]) => write(OPEN, orders.length ? orders : null);
 
 export const readRoom = () => read<string>(ROOM);

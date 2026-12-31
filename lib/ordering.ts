@@ -146,9 +146,10 @@ function takeEarly(room: string, path: string, body?: object | Blob): Promise<Re
 
 // Throws when there is no answer to work with: no internet, or our own failure. Everything a
 // guest can cause comes back as an answer with `ok: false` and a `reason`.
-export async function ask<T>(room: string, path: string, body?: object | Blob, limit = 25_000): Promise<T> {
+export async function ask<T>(room: string, path: string, body?: object | Blob, limit = 25_000, unwanted?: AbortSignal): Promise<T> {
   const file = body instanceof Blob;
   const stop = new AbortController();
+  unwanted?.addEventListener("abort", () => stop.abort());
   const timer = setTimeout(() => stop.abort(), file ? 15_000 + body.size / 30 : limit); // a photo gets through at 0.24 Mbit/s
   try {
     const response = await (takeEarly(room, path, body) ?? fetch(`/api/ordering/${path}`, {
@@ -158,12 +159,15 @@ export async function ask<T>(room: string, path: string, body?: object | Blob, l
       cache: "no-store",
       signal: stop.signal,
     }));
-    if (!response.ok) throw new Error(`${path}: ${response.status}`);
+    if (!response.ok) throw Object.assign(new Error(`${path}: ${response.status}`), { status: response.status });
     return await response.json();
   } finally {
     clearTimeout(timer);
   }
 }
+
+// Whether it was the internet and not our own failure.
+export const noAnswer = (error: unknown) => !(error instanceof Error && "status" in error);
 
 // ---- Texts
 
