@@ -62,9 +62,9 @@ export default function Video() {
 
   useEffect(() => {
     if (step === "picture" && inView && !gaveUp.current && mayStart()) {
-      // Not while the page still loads, and not when a guest only scrolls past.
+      // At once when the page opens with it in view. Not while the page still loads, and not when a guest only scrolls past.
       let wait: ReturnType<typeof setTimeout>;
-      const soon = () => { wait = setTimeout(() => setStep("trying"), 600); };
+      const soon = () => { wait = setTimeout(() => setStep("trying"), window.scrollY ? 400 : 0); };
       if (document.readyState === "complete") soon();
       else window.addEventListener("load", soon);
       return () => {
@@ -90,7 +90,7 @@ export default function Video() {
 
     let started = false;
     let change: ReturnType<typeof setTimeout>;
-    const hello = setInterval(() => iframe.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: ID }), YOUTUBE), 250);
+    const hello = setInterval(() => iframe.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: ID }), YOUTUBE), 100);
     const patience = setTimeout(() => {
       gaveUp.current = true;
       setStep("picture");
@@ -114,7 +114,7 @@ export default function Video() {
         change = setTimeout(() => {
           started = true;
           setStep((now) => (now === "trying" ? "silent" : now));
-        }, 300);
+        }, 150);
       }
       if (info.playerState === PAUSED && started) change = setTimeout(() => { stopped.current = seen.current; }, 500);
       if (info.muted === false && started) setStep("sound"); // the guest can also use YouTube's own button
