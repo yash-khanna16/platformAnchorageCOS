@@ -10,6 +10,13 @@ export type Dish = Item & {
 };
 export type Buffet = { name: string; from: string; to: string; days: string };
 export type Phase = "open" | "night" | "buffet" | "stopped";
+export type MenuOffer = {
+  id: string;
+  title: string;
+  text: string;
+  free?: { id: string; qty: number }[]; // the dishes it gives away
+  snacks?: string[]; // what brings them along and can be ordered now, the most ordered first
+};
 export type Menu = {
   phase: Phase;
   line: string;
@@ -19,7 +26,7 @@ export type Menu = {
   name: string | null; // the guest's first name, once confirmed
   dishes: Dish[];
   essentials: Item[];
-  offers: { id: string; title: string; text: string }[];
+  offers: MenuOffer[];
   buffets: Buffet[];
   snow?: boolean; // the festive look, a switch of the staff
 };

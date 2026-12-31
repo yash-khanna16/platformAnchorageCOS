@@ -104,8 +104,8 @@ export function Stepper({ qty, name, onChange, soft }: { qty: number; name: stri
 
 // ---- Dishes
 
-export const Mark = ({ veg }: { veg: boolean }) => (
-  <svg role="img" aria-label={veg ? "Veg" : "Non-veg"} viewBox="0 0 16 16" width="15" height="15" fill="currentColor" className={`mt-1 shrink-0 ${veg ? "text-green-700" : "text-nonveg"}`}>
+export const Mark = ({ veg, size = 15, className = "mt-1" }: { veg: boolean; size?: number; className?: string }) => (
+  <svg role="img" aria-label={veg ? "Veg" : "Non-veg"} viewBox="0 0 16 16" width={size} height={size} fill="currentColor" className={`${className} shrink-0 ${veg ? "text-green-700" : "text-nonveg"}`}>
     <rect x="1" y="1" width="14" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
     {veg ? <circle cx="8" cy="8" r="3.4" /> : <path d="M8 4.2 12 11.4H4z" />}
   </svg>

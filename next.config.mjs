@@ -7,7 +7,7 @@ const nextConfig = {
   ],
   // The pictures don't change often, and guests open the menu on the hotel's Wi-Fi.
   headers: async () => [
-    { source: "/dishes/:file", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
+    { source: "/dishes/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
     { source: "/fonts/:file", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
     { source: "/podcast.webp", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
   ],

@@ -34,6 +34,9 @@ const answer = await get(`${base}/api/ordering/menu`, { room: "check" });
 const priced = answer.body?.dishes?.length > 0 && answer.body.dishes.every((dish) => Number.isInteger(dish.price) && Number.isInteger(dish.menuPrice));
 check("the server sends the new menu", priced, answer.status === 200 ? "no dishes, or no prices" : `got ${answer.status}: release the server part first`);
 
+const picture = await get(`${base}/dishes/with-chai/veg-maggi.png`);
+check("the pictures for the emails are there", picture.status === 200, `got ${picture.status}`);
+
 const orders = await get(`${base}/api/ordering/orders`, { room: "check" });
 check("a stranger sees no orders", orders.body?.reason === "confirm", `got ${orders.status}`);
 

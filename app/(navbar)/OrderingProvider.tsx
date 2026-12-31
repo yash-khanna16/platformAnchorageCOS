@@ -156,7 +156,8 @@ function useOrdering() {
     [menu]
   );
 
-  // `where` is for Google Analytics: "Menu", "Cart", "Bestsellers in the cart" or "Order again".
+  // `where` is for Google Analytics: "Menu", "Cart", "Bestsellers in the cart", "Order again", "Snack card",
+  // "Sold out" or "Email".
   const add = useCallback(
     (kind: Kind, item: Item, by: number, where: string) => {
       const now = baskets[kind].items[item.id] ?? 0;
@@ -169,20 +170,27 @@ function useOrdering() {
     [baskets, putAll]
   );
 
-  const orderAgain = useCallback(
-    (kind: Kind, items: Items) => {
+  // At least so many of each in the cart.
+  const fill = useCallback(
+    (kind: Kind, items: Items, where: string) => {
       const wanted: Items = {};
       Object.entries(items).forEach(([id, qty]) => {
         const have = baskets[kind].items[id] ?? 0;
         const item = find(id);
         if (qty <= have) return;
         wanted[id] = qty;
-        if (item) track.dishAdded(forGoogle(item), "Order again", qty - have);
+        if (item) track.dishAdded(forGoogle(item), where, qty - have);
       });
       putAll(kind, wanted);
+    },
+    [baskets, find, putAll]
+  );
+  const orderAgain = useCallback(
+    (kind: Kind, items: Items) => {
+      fill(kind, items, "Order again");
       router.push(link("/cart", kind === "essentials" ? "&kind=essentials" : ""));
     },
-    [baskets, find, link, putAll, router]
+    [fill, link, router]
   );
 
   const placed = useCallback(
@@ -205,12 +213,12 @@ function useOrdering() {
 
   return useMemo(
     () => ({
-      room, link, menu, menuFailed, loadMenu, find, baskets, add, putAll, setNote, orderAgain,
+      room, link, menu, menuFailed, loadMenu, find, baskets, add, putAll, fill, setNote, orderAgain,
       orders, ordersState, loadOrders, last, placed, confirmed,
       rejected: (orders && open.find((one) => one.rejected)) ?? null, // only once the server says that the stay is on
       forgetRejected: () => remember(readOpen().filter((one) => !one.rejected)),
     }),
-    [room, link, menu, menuFailed, loadMenu, find, baskets, add, putAll, setNote, orderAgain, orders, ordersState, loadOrders, last, placed, confirmed, open, remember]
+    [room, link, menu, menuFailed, loadMenu, find, baskets, add, putAll, fill, setNote, orderAgain, orders, ordersState, loadOrders, last, placed, confirmed, open, remember]
   );
 }
 

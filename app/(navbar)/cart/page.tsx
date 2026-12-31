@@ -9,9 +9,10 @@ import { track } from "@/lib/track";
 import ConfirmSheet from "../ConfirmSheet";
 import { forGoogle, useShared } from "../OrderingProvider";
 import { Button, Card, DidNotLoad, Failure, FrontDesk, Loading, Mark, Nothing, Notice, Page, Picture, Stepper, TopBar } from "../parts";
+import { giftOf, snacksOf, SnackTiles } from "../snacks";
 
 // With the total as it is now, because a guest may go on changing the cart under the message.
-type Message = (total: number) => { title: string; text: string };
+type Message = (total: number) => { title: string; text: string; out?: boolean };
 
 const Row = ({ left, right, className = "text-sm font-medium" }: { left: string; right: string; className?: string }) => (
   <div className={`flex justify-between gap-3 leading-[22px] ${className}`}>
@@ -37,6 +38,7 @@ function takenOut(cart: Cart): Message {
   return (total) => ({
     title: title.charAt(0).toUpperCase() + title.slice(1),
     text: `We took ${it} out of your cart.${total ? ` Your new total is ${rupees(total)}.` : ""}`,
+    out: true,
   });
 }
 
@@ -52,7 +54,7 @@ function linesForGoogle(cart: Cart, find: (id: string) => Item | undefined) {
   });
 }
 
-function CartOf({ kind }: { kind: Kind }) {
+function CartOf({ kind, start }: { kind: Kind; start: Message | null }) {
   const { room, link, menu, find, baskets, add, putAll, setNote, placed, loadMenu } = useShared();
   const router = useRouter();
   const basket = baskets[kind];
@@ -63,7 +65,7 @@ function CartOf({ kind }: { kind: Kind }) {
   const [cart, setCart] = useState<Cart | null>(null);
   const [fits, setFits] = useState(""); // the cart that the answer on the screen belongs to
   const [failed, setFailed] = useState<"" | "total" | "order">("");
-  const [message, setMessage] = useState<Message | null>(null);
+  const [message, setMessage] = useState<Message | null>(() => start);
   const [asking, setAsking] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [noteOpen, setNoteOpen] = useState(basket.note !== "");
@@ -240,6 +242,10 @@ function CartOf({ kind }: { kind: Kind }) {
     const item = cart.lines.find((line) => line.id === id) ?? find(id);
     return item ? [{ id, qty, name: item.name, veg: item.veg, price: item.price, menuPrice: item.menuPrice }] : [];
   });
+  // The snack is gone and its free dish is left: other snacks bring it along as well.
+  const treat = food && !closed && say?.out && !cart.offer ? menu?.offers.find((one) => one.free?.some(({ id }) => basket.items[id])) : undefined;
+  const others = menu && treat ? snacksOf(menu, treat).filter((dish) => !basket.items[dish.id]) : [];
+  const gift = lines.find((line) => treat?.free?.some(({ id }) => id === line.id))?.name.toLowerCase();
   // Something from a group that isn't in the cart yet comes first.
   const groups = lines.map((line) => find(line.id)?.group);
   const more =
@@ -269,7 +275,23 @@ function CartOf({ kind }: { kind: Kind }) {
           {closed && cart.phase === "stopped" && (
             <Notice title="Ordering is closed right now">Please call the front desk: <FrontDesk />. Your cart is saved.</Notice>
           )}
-          {note}
+          {say && treat && others.length > 0 ? (
+            <>
+              <Notice title={say.title}>Pick another snack. The {gift} stays free.</Notice>
+              <Card className="p-3">
+                <SnackTiles
+                  offer={treat}
+                  snacks={others}
+                  onPick={(snack) => {
+                    setMessage(null);
+                    add("food", snack, 1, "Sold out");
+                  }}
+                />
+              </Card>
+            </>
+          ) : (
+            note
+          )}
 
           <Card className="px-3.5 py-1">
             <ul>
@@ -410,7 +432,58 @@ function CartOf({ kind }: { kind: Kind }) {
   );
 }
 
+// An email leads here with a snack and the dish that is free with it. Both go into the cart, and out of
+// the address, so that going back or a reload never adds them again.
+function FromEmail({ snack, free, onReady }: { snack: string; free: string; onReady: (message: Message | null) => void }) {
+  const { link, menu, menuFailed, loadMenu, find, fill, orders, ordersState } = useShared();
+  const router = useRouter();
+  const done = useRef(false);
+
+  useEffect(() => {
+    if (!menu || done.current) return;
+    const offer = menu.offers.find((one) => one.free?.some(({ id }) => id === free));
+    const paid = offer ? undefined : find(free); // on the menu, but not free for this guest any more
+    if (paid && ordersState === "loading") return;
+    done.current = true;
+    // A free dish that is not on the menu at all goes along: then the cart says that it is sold out.
+    fill("food", { [snack]: 1, ...(offer ? giftOf(offer) : free && !paid ? { [free]: 1 } : {}) }, "Email");
+    router.replace(link("/cart"));
+    const name = find(snack)?.name;
+    onReady(
+      paid
+        ? () => ({
+            title: orders?.some((order) => order.offer) ? `Your free ${paid.name.toLowerCase()} is already used` : `The free ${paid.name.toLowerCase()} is no longer available`,
+            text: name ? `We put only the ${name} in your cart.` : "",
+          })
+        : null
+    );
+  }, [menu, orders, ordersState, find, fill, link, router, onReady, snack, free]);
+
+  return (
+    <>
+      <TopBar title="Your Cart" back={link("/home")} />
+      <Page className="bg-shell">
+        <div className="px-4">{menuFailed && !menu ? <DidNotLoad what="Your cart" again={loadMenu} /> : <Loading rows={3} />}</div>
+      </Page>
+    </>
+  );
+}
+
 export default function CartPage() {
-  const kind = useSearchParams().get("kind") === "essentials" ? "essentials" : "food";
-  return <CartOf key={kind} kind={kind} />;
+  const params = useSearchParams();
+  const kind = params.get("kind") === "essentials" ? "essentials" : "food";
+  const [picked, setPicked] = useState(() => ({ snack: params.get("snack") ?? "", free: params.get("free") ?? "" }));
+  const [start, setStart] = useState<Message | null>(null);
+  if (picked.snack) {
+    return (
+      <FromEmail
+        {...picked}
+        onReady={(message) => {
+          setStart(() => message);
+          setPicked({ snack: "", free: "" });
+        }}
+      />
+    );
+  }
+  return <CartOf key={kind} kind={kind} start={start} />;
 }

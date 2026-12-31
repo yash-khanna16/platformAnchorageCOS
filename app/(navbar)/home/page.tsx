@@ -10,6 +10,7 @@ import { stepName } from "../orders/steps";
 import {
   Anchorage, Button, CartBar, DidNotLoad, DishRow, FrontDesk, Good, Loading, Notice, Offer, OrderStrip, Page, Plates, PlusGst, RoomPill,
 } from "../parts";
+import { SnackCard, snacksOf } from "../snacks";
 
 const POPULAR = "Popular";
 
@@ -121,6 +122,8 @@ export default function Food() {
 function Screen() {
   const { menu, menuFailed, loadMenu, baskets, orders, rejected, last } = useShared();
   const [group, setGroup] = useState(POPULAR);
+  const cartEmpty = Object.keys(baskets.food.items).length === 0;
+  const [cameEmpty] = useState(cartEmpty); // so that the snack card does not go away under a finger that adds a dish
   const [vegOnly, setVegOnly] = useState(false);
 
   const groups = useMemo(() => [POPULAR, ...Array.from(new Set(menu?.dishes.map((dish) => dish.group)))], [menu]);
@@ -146,7 +149,6 @@ function Screen() {
   }
 
   const shut = menu.phase === "buffet" || menu.phase === "stopped";
-  const cartEmpty = Object.keys(baskets.food.items).length === 0;
   const open = orders?.find(isOpen);
   const showLast =
     !shut && cartEmpty && !open && chosen === POPULAR && dishesAgain(menu, last).length > 0;
@@ -155,6 +157,8 @@ function Screen() {
   const shown = inGroup.filter((dish) => !vegOnly || dish.veg);
   const heading = chosen !== POPULAR ? capital(chosen) : shut ? "Popular" : menu.phase === "night" ? "Ready to order" : "Popular now";
   const offer = menu.offers[0];
+  const treat = menu.offers.find((one) => one.snacks?.length);
+  const snacks = treat && cameEmpty && !menu.buffet ? snacksOf(menu, treat).filter((dish) => !vegOnly || dish.veg) : [];
   const atBuffet = menu.meal && <AtBuffet />;
 
   return (
@@ -174,7 +178,7 @@ function Screen() {
             Please call the front desk: <FrontDesk />.
           </Notice>
         )}
-        {!shut && !showLast && offer && <Offer title={offer.title} text={offer.text} />}
+        {!shut && !showLast && (treat && snacks.length > 1 ? <SnackCard offer={treat} snacks={snacks} /> : offer && <Offer title={offer.title} text={offer.text} />)}
       </div>
 
       <div className="sticky top-0 z-20 bg-page py-1.5">
