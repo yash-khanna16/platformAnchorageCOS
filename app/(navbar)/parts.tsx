@@ -167,7 +167,7 @@ export function DishRow({ item, closed, where = "Menu" }: { item: Item; closed?:
   );
 }
 
-export const PlusGst = () => <p className="text-[13px] leading-[18px] text-gray-600">Prices are before GST. Your cart adds it.</p>;
+export const PlusGst = () => <p className="text-[13px] leading-[18px] text-gray-600">Prices are before GST.</p>;
 
 // One line of a bill.
 export const Row = ({ left, right, className = "text-sm font-medium" }: { left: string; right: string; className?: string }) => (

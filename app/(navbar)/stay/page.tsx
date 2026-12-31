@@ -1,5 +1,5 @@
 "use client";
-import { ChevronRight, DirectionsCar, Luggage, Phone, Restaurant, RoomService } from "@mui/icons-material";
+import { ChevronRight, DirectionsCar, Luggage, Phone, Restaurant } from "@mui/icons-material";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useState } from "react";
@@ -71,7 +71,7 @@ export default function MyStay() {
             <Card className="flex flex-col gap-3 p-4">
               <Line icon={<DirectionsCar sx={{ fontSize: 26 }} />}>
                 <Head>{state === "confirm" ? "Your car and check-out time" : "Your car did not load"}</Head>
-                <Small>{state === "confirm" ? "Confirm it's you to see them." : "Check your internet and try again."}</Small>
+                {state === "failed" && <Small>Check your internet and try again.</Small>}
               </Line>
               <Button look="line" low onClick={() => (state === "confirm" ? setAsking(true) : load())}>
                 {state === "confirm" ? "Confirm it's you" : "Try again"}
@@ -138,7 +138,6 @@ export default function MyStay() {
               <Head>Front desk</Head>
               <Small><FrontDesk />, day and night</Small>
             </Line>
-            {services.length > 0 && <Button look="line" low onClick={toServices}><RoomService sx={{ fontSize: 20 }} />Ask in the app</Button>}
           </Card>
         </div>
       </Page>

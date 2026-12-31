@@ -46,7 +46,7 @@ export const Steps = ({ now }: { now: number }) => (
     <div aria-hidden="true" className="grid grid-cols-3 gap-1.5">
       {[1, 2, 3].map((step) => <span key={step} className={`h-1.5 rounded-full ${step <= now ? "bg-red-600" : "bg-gray-200"}`} />)}
     </div>
-    <div className="mt-2 text-[13px] font-semibold leading-[18px] text-gray-600">Step {now} of 3</div>
+    <div className="sr-only">Step {now} of 3</div>
   </div>
 );
 

@@ -93,7 +93,6 @@ export default function Arrive({ code, start, hello, to }: Props) {
           <Middle>
             <LinkOff sx={{ fontSize: 48 }} className="text-gray-600" />
             <Title>This link no longer works</Title>
-            <Say>It ends with your stay. Are you still on the way to us? Please call the front desk.</Say>
             <CallButton />
           </Middle>
         ) : view === "arrived" ? (

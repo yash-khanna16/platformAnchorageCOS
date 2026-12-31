@@ -1,6 +1,6 @@
 "use client";
 // The server prices the cart after every change; this page only shows the answer.
-import { AccessTime, Add, CheckCircle, EditNote } from "@mui/icons-material";
+import { AccessTime, Add, EditNote } from "@mui/icons-material";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ask, Cart, Item, listed, Refused, rupees } from "@/lib/ordering";
@@ -128,6 +128,7 @@ function YourCart({ start }: { start: Message | null }) {
   }, []);
 
   const ready = cart !== null && fits === wanted;
+  const moreOffers = cart?.offers.filter((one) => one.state !== "applied") ?? [];
   const toPlace = cart ? `Place Order · ${rupees(cart.total)}` : "Place Order";
 
   async function place(justConfirmed = false) {
@@ -195,7 +196,7 @@ function YourCart({ start }: { start: Message | null }) {
   };
 
   const back = link("/home");
-  const top = <TopBar title="Your Cart" back={back} />;
+  const top = <TopBar title="Your cart" back={back} />;
   const say = message?.(empty ? 0 : cart?.total ?? 0);
   const note = say && <Notice title={say.title}>{say.text}</Notice>;
 
@@ -346,18 +347,16 @@ function YourCart({ start }: { start: Message | null }) {
             )}
           </Card>
 
-          {cart.offers.length > 0 && (
+          {/* The applied one stands in the bill below. */}
+          {moreOffers.length > 0 && (
             <Card className="px-3.5 pb-1 pt-3.5">
               <h2 className="text-[15px] font-bold leading-5">Offers</h2>
-              {cart.offers.map((one) => (
+              {moreOffers.map((one) => (
                 <div key={one.id} className="flex items-center gap-3 border-b border-dashed border-gray-300 py-2.5 last:border-b-0">
                   <div className="min-w-0 flex-1">
                     <div className="text-[15px] font-semibold leading-5">{one.title}</div>
                     <div className="text-[13px] leading-[18px] text-gray-600">{one.text}</div>
                   </div>
-                  {one.state === "applied" && (
-                    <span className="flex items-center gap-[5px] text-sm font-bold text-green-700"><CheckCircle sx={{ fontSize: 20 }} />Applied</span>
-                  )}
                   {one.state === "add_free" && one.add && (
                     <button
                       type="button"
@@ -383,7 +382,7 @@ function YourCart({ start }: { start: Message | null }) {
             {cart.offer && <Row left={cart.offer.title} right={rupees(-cart.saving)} className="text-sm font-semibold text-green-700" />}
             <div className="my-1 border-t border-gray-200" />
             <Row left="Total" right={rupees(cart.total)} className="text-lg font-bold" />
-            <p className="text-[13px] leading-[18px] text-gray-600">No other charges.<br />Pay at the front desk.</p>
+            <p className="text-[13px] leading-[18px] text-gray-600">Pay at the front desk.</p>
           </Card>
         </div>
       </Page>
@@ -450,7 +449,7 @@ function FromEmail({ snack, free, onReady }: { snack: string; free: string; onRe
 
   return (
     <>
-      <TopBar title="Your Cart" back={link("/home")} />
+      <TopBar title="Your cart" back={link("/home")} />
       <Page className="bg-shell">
         <div className="px-4">{menuFailed && !menu ? <DidNotLoad what="Your cart" again={loadMenu} /> : <Loading rows={3} />}</div>
       </Page>
