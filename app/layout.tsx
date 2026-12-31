@@ -14,7 +14,7 @@ const inter = Inter({ subsets: ["latin"], preload: false });
 
 export const metadata: Metadata = {
   title: { default: "Anchorage", template: "%s | Anchorage" },
-  description: "Contactless Ordering System (COS) for Anchorage",
+  description: "Food, services and check-in at Anchorage, Delhi",
 };
 
 export default function RootLayout({

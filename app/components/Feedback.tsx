@@ -45,11 +45,7 @@ function Feedback({ searchParams }: { searchParams: { booking_id?: string } }) {
         <div className="px-4 py-2 font-montserrat flex items-center justify-center" style={{ height: "100vh" }}>
           {!submitted && (
             <div className="space-y-6 -mt-12 text-center ">
-              <div className="text-2xl font-bold">How Was Your Stay at the Anchorage?</div>
-              <div>
-                <p>We hope your stay was comfortable and enjoyable!</p>
-                <p>We would appreciate it if you could take a moment to rate your experience.</p>
-              </div>
+              <div className="text-2xl font-bold">How was your stay?</div>
               <div className="flex space-x-3 justify-center py-4 text-lg ">
                 {[1, 2, 3, 4, 5].map((value) => (
                   <button
@@ -106,7 +102,6 @@ function Feedback({ searchParams }: { searchParams: { booking_id?: string } }) {
             <div className="-mt-24">
               <Lottie className="h-[200px] my-auto " animationData={animationData} loop={false} />
               <div className="text-center text-gray-600 text-lg font-medium">
-                <div>Your feedback helps us improve.</div>
                 <div>Thank you!</div>
               </div>
             </div>

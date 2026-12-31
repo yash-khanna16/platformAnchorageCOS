@@ -118,8 +118,8 @@ function Request({ order, now }: { order: Order; now: number }) {
       {slow && (
         <Card className="flex flex-col gap-2 p-[18px]">
           <AccessTime sx={{ fontSize: 34 }} className="text-amber-800" />
-          <h2 className="text-[22px] font-bold leading-7">Nobody has answered yet</h2>
-          <p className="text-[15px] leading-[22px] text-gray-600">It still rings at the front desk. If it can&apos;t wait, please call.</p>
+          <h2 className="text-[22px] font-bold leading-7">The front desk has not answered yet</h2>
+          <p className="text-[15px] leading-[22px] text-gray-600">If it can&apos;t wait, please call.</p>
           <div className="mt-1.5"><CallButton look="red" low /></div>
         </Card>
       )}
@@ -134,7 +134,7 @@ function Request({ order, now }: { order: Order; now: number }) {
         </div>
         <Steps order={order} />
         {order.note && <p className="break-words text-sm leading-5 text-gray-600">{order.note}</p>}
-        {step === 0 && !slow && <p className="text-[15px] font-medium leading-[22px]">It rings at the front desk until somebody answers.</p>}
+        {step === 0 && !slow && <p className="text-[15px] font-medium leading-[22px]">Waiting for the front desk to accept it.</p>}
         {step === 1 && (order.wanted ? <CallButton look="line" low>Call to change it</CallButton> : <p className="text-[15px] font-medium leading-[22px]">The front desk is on it.</p>)}
       </Card>
       {order.total > 0 && <Bill order={order} />}
