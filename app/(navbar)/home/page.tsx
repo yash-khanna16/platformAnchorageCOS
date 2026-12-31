@@ -8,8 +8,9 @@ import { track } from "@/lib/track";
 import { forGoogle, useShared } from "../OrderingProvider";
 import { stepName } from "../orders/steps";
 import {
-  Anchorage, Button, CartBar, DidNotLoad, DishRow, FrontDesk, Good, Loading, Notice, Offer, OrderStrip, Page, Plates, PlusGst, RoomPill,
+  Anchorage, Button, CartBar, DidNotLoad, DishRow, FrontDesk, Good, Loading, Notice, OrderStrip, Page, Plates, PlusGst, RoomPill,
 } from "../parts";
+import { Offers } from "../offers";
 import { SnackCard, snacksOf } from "../snacks";
 
 const POPULAR = "Popular";
@@ -156,7 +157,6 @@ function Screen() {
     chosen === POPULAR ? popularOf(menu) : menu.dishes.filter((dish) => dish.group === chosen).sort((a, b) => Number(b.orderable) - Number(a.orderable));
   const shown = inGroup.filter((dish) => !vegOnly || dish.veg);
   const heading = chosen !== POPULAR ? capital(chosen) : shut ? "Popular" : menu.phase === "night" ? "Ready to order" : "Popular now";
-  const offer = menu.offers[0];
   const treat = menu.offers.find((one) => one.snacks?.length);
   const snacks = treat && cameEmpty && !menu.buffet ? snacksOf(menu, treat).filter((dish) => !vegOnly || dish.veg) : [];
   const atBuffet = menu.meal && <AtBuffet />;
@@ -178,7 +178,11 @@ function Screen() {
             Please call the front desk: <FrontDesk />.
           </Notice>
         )}
-        {!shut && !showLast && (treat && snacks.length > 1 ? <SnackCard offer={treat} snacks={snacks} /> : offer && <Offer title={offer.title} text={offer.text} />)}
+        {!shut && !showLast && (treat && snacks.length > 1 ? (
+          <SnackCard offer={treat} snacks={snacks} others={menu.offers.filter((one) => one !== treat)} />
+        ) : (
+          menu.offers.length > 0 && <Offers offers={menu.offers} />
+        ))}
       </div>
 
       <div className="sticky top-0 z-20 bg-page py-1.5">
