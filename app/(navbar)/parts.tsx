@@ -2,7 +2,7 @@
 import SnowText, { SnowLedge } from "@/app/snow/SnowText";
 // The building blocks of the guest screens.
 import {
-  AccessTime, Add, ArrowBack, ArrowForward, CheckCircle, ErrorOutline, Info, LocalOffer, Phone, Remove, Restaurant, WifiOff,
+  AccessTime, Add, ArrowBack, ArrowForward, CheckCircle, ErrorOutline, Info, Phone, Remove, Restaurant, WifiOff,
 } from "@mui/icons-material";
 import { CircularProgress } from "@mui/joy";
 import Image from "next/image";
@@ -214,16 +214,6 @@ export const Good = ({ title, children }: { title: string; children?: React.Reac
         <div className="break-words text-[17px] font-bold leading-[22px]">{title}</div>
         {children && <div className="text-sm leading-5">{children}</div>}
       </div>
-    </div>
-  </div>
-);
-
-export const Offer = ({ title, text }: { title: string; text: string }) => (
-  <div className="flex items-center gap-3 rounded-2xl border border-offer bg-red-50 px-3.5 py-[11px]">
-    <LocalOffer className="text-red-600" />
-    <div className="min-w-0 flex-1">
-      <div className="text-[15px] font-bold leading-5">{title}</div>
-      {text && <div className="text-[13px] leading-[18px] text-gray-600">{text}</div>}
     </div>
   </div>
 );

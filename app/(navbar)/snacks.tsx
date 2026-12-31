@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import React from "react";
 import { Dish, Menu, MenuOffer, rupees } from "@/lib/ordering";
 import { pictureOf } from "@/lib/pictures";
+import { Offers } from "./offers";
 import { useShared } from "./OrderingProvider";
 import { Mark, Picture } from "./parts";
 
@@ -43,8 +44,8 @@ export function SnackTiles({ offer, snacks, onPick }: { offer: MenuOffer; snacks
   );
 }
 
-// On the menu, in place of the line that only names the offer.
-export function SnackCard({ offer, snacks }: { offer: MenuOffer; snacks: Dish[] }) {
+// On the menu, in place of the line that only names the offers. The others stand at its foot.
+export function SnackCard({ offer, snacks, others }: { offer: MenuOffer; snacks: Dish[]; others: MenuOffer[] }) {
   const { fill, link } = useShared();
   const router = useRouter();
   return (
@@ -64,6 +65,7 @@ export function SnackCard({ offer, snacks }: { offer: MenuOffer; snacks: Dish[] 
           router.push(link("/cart"));
         }}
       />
+      {others.length > 0 && <Offers offers={others} small />}
     </section>
   );
 }
