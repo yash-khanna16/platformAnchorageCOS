@@ -30,8 +30,8 @@ export default function summer(sky: Sky): Scene {
     if (!ink) return;
     const { isDark } = sky;
     // Only its light, no edge and no rays. It breathes slowly, and glows up when somebody touches it.
-    const strong = (isDark ? 0.3 : 0.46) * (1 + 0.08 * Math.sin(age * 0.6) + grow * 0.5);
-    const light = isDark ? "255, 148, 58" : "255, 206, 92";
+    const strong = (isDark ? 0.24 : 0.46) * (1 + 0.08 * Math.sin(age * 0.6) + grow * 0.5);
+    const light = isDark ? "255, 214, 120" : "255, 206, 92";
     ink.setTransform(fine, 0, 0, fine, 0, 0);
     ink.clearRect(0, 0, SUN, SUN);
     const glow = ink.createRadialGradient(SUN, 0, 0, SUN, 0, SUN);
@@ -186,8 +186,8 @@ export default function summer(sky: Sky): Scene {
     paint() {
       const { isDark } = sky;
       if (sky.corner) sky.corner.style.mixBlendMode = isDark ? "screen" : "multiply";
-      mote = soft(28, isDark ? "255, 168, 84" : "255, 206, 96", [[0, 0.75], [0.5, 0.5], [0.78, 0.16], [1, 0]]);
-      heat = wash(64, 200, isDark ? "206,104,34" : "255,190,90", (_, y) => (isDark ? 0.15 : 0.2) * y ** 2);
+      mote = soft(28, isDark ? "255, 210, 118" : "255, 206, 96", [[0, 0.75], [0.5, 0.5], [0.78, 0.16], [1, 0]]);
+      heat = wash(64, 200, isDark ? "214,160,62" : "255,190,90", (_, y) => (isDark ? 0.15 : 0.2) * y ** 2);
       drawSun();
     },
     size() {
