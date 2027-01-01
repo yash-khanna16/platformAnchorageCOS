@@ -12,6 +12,7 @@ import summer from "./summer";
 
 const MOVES_FOR = 120; // seconds after the last tap, key or scroll
 const COMES_DOWN = 14; // seconds more, at most, until everything lies
+const FADES = 20; // px
 const FEW = 0.3; // so much is in the air on a device that is slow just now
 
 // Some windows stay in the page while they are closed, only hidden.
@@ -193,6 +194,19 @@ export function startSeason(place: HTMLElement, season: Exclude<Season, "snow">,
     pen!.clearRect(0, 0, canvas.width, canvas.height);
     pen!.imageSmoothingQuality = "high";
     const moves = scene.step(time, pen!);
+    // At the end of a page on an iPhone it lies above Safari's buttons, so it ends softly there.
+    const soften = Math.min(FADES, Number(place.dataset.bare) || 0);
+    if (soften) {
+      pen!.setTransform(sky.sharp, 0, 0, sky.sharp, 0, 0);
+      pen!.globalAlpha = 1;
+      pen!.globalCompositeOperation = "destination-out";
+      const fade = pen!.createLinearGradient(0, sky.high - soften, 0, sky.high);
+      fade.addColorStop(0, "rgba(0, 0, 0, 0)");
+      fade.addColorStop(1, "#000");
+      pen!.fillStyle = fade;
+      pen!.fillRect(0, sky.high - soften, sky.wide, soften);
+      pen!.globalCompositeOperation = "source-over";
+    }
     sky.lift *= Math.exp(-5 * time);
     return moves;
   }

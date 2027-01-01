@@ -19,7 +19,10 @@ export const goesBelow = () => behindSafari() > 0;
 export function reachBelow(place: HTMLElement) {
   const reach = () => {
     const left = document.documentElement.scrollHeight - innerHeight - scrollY;
-    place.style.bottom = `${-Math.max(0, Math.min(behindSafari(), left))}px`;
+    const most = behindSafari();
+    const below = Math.max(0, Math.min(most, left));
+    place.style.bottom = `${-below}px`;
+    place.dataset.bare = String(most - below); // px, below it, where nothing can be drawn
   };
   const page = new ResizeObserver(reach); // rows that load later
   page.observe(document.body);
