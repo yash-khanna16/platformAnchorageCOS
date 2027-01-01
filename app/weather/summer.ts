@@ -1,7 +1,7 @@
-// Summer: the sun in the corner, warm air, sand with a parasol and mangoes, and a ball to kick.
+// Summer: soft sunlight from the corner, warm air, sand with a parasol and mangoes, and a ball to kick.
 import { any, between, Pen, Scene, Sky, soft, TURN, wash } from "./sky";
 
-const SUN = 340; // px, the picture of the sun with its glow
+const SUN = 340; // px, how far the sunlight reaches
 const STEP = 6; // px, along the sand
 type Mote = { x: number; y: number; vx: number; vy: number; size: number; speed: number; phase: number; alpha: number };
 
@@ -13,7 +13,7 @@ const ease = (value: number) => {
 export default function summer(sky: Sky): Scene {
   let heat: HTMLCanvasElement, mote: HTMLCanvasElement;
   let motes: Mote[] = [], hills = [0, 0];
-  let age = 0, awake = 1, turned = 0, grow = 0, drawn = 0; // `grow`: somebody touched the sun
+  let age = 0, awake = 1, grow = 0, drawn = 0; // `grow`: somebody touched the sun
   const ball = { x: -1, y: 0, vx: 0, vy: 0, turn: 0, r: 11 };
 
   // ---- The sun belongs to the top of the page and scrolls away with it. It only colours what is below,
@@ -29,35 +29,15 @@ export default function summer(sky: Sky): Scene {
   function drawSun() {
     if (!ink) return;
     const { isDark } = sky;
-    const big = 1 + 0.018 * Math.sin(age * 1.1) + grow * 0.12;
-    const x = SUN - 22, y = 8, r = 58 * big;
+    // Only its light, no edge and no rays. It breathes slowly, and glows up when somebody touches it.
+    const strong = (isDark ? 0.3 : 0.46) * (1 + 0.08 * Math.sin(age * 0.6) + grow * 0.5);
+    const light = isDark ? "255, 148, 58" : "255, 206, 92";
     ink.setTransform(fine, 0, 0, fine, 0, 0);
     ink.clearRect(0, 0, SUN, SUN);
-    const light = isDark ? "255, 138, 40" : "255, 198, 62";
-    const glow = ink.createRadialGradient(x, y, r * 0.8, x, y, SUN * 0.9);
-    glow.addColorStop(0, `rgba(${light}, ${isDark ? 0.34 : 0.42})`);
-    glow.addColorStop(0.35, `rgba(${light}, ${isDark ? 0.13 : 0.17})`);
-    glow.addColorStop(1, `rgba(${light}, 0)`);
+    const glow = ink.createRadialGradient(SUN, 0, 0, SUN, 0, SUN);
+    for (const [at, part] of [[0, 1], [0.15, 0.82], [0.35, 0.45], [0.6, 0.15], [0.82, 0.03], [1, 0]]) glow.addColorStop(at, `rgba(${light}, ${strong * part})`);
     ink.fillStyle = glow;
     ink.fillRect(0, 0, SUN, SUN);
-    ink.lineCap = "round";
-    ink.strokeStyle = isDark ? "#6e3d14" : "#ffcb58";
-    for (let n = 0; n < 18; n++) {
-      const turn = (n / 18) * TURN + age * 0.05 + turned;
-      const from = r + 12, long = (n % 2 ? 13 : 25) * (1 + 0.1 * Math.sin(age * 1.5 + n * 2.1)) * big;
-      ink.lineWidth = n % 2 ? 3.4 : 4.4;
-      ink.beginPath();
-      ink.moveTo(x + Math.cos(turn) * from, y + Math.sin(turn) * from);
-      ink.lineTo(x + Math.cos(turn) * (from + long), y + Math.sin(turn) * (from + long));
-      ink.stroke();
-    }
-    const disc = ink.createRadialGradient(x - r * 0.25, y + r * 0.1, r * 0.1, x, y, r);
-    disc.addColorStop(0, isDark ? "rgba(214, 122, 36, 0.45)" : "#ffe387");
-    disc.addColorStop(1, isDark ? "rgba(178, 80, 24, 0.45)" : "#ffc344");
-    ink.fillStyle = disc;
-    ink.beginPath();
-    ink.arc(x, y, r, 0, TURN);
-    ink.fill();
   }
 
   // ---- The sand. Beside the menu it has to lie lower.
@@ -226,7 +206,6 @@ export default function summer(sky: Sky): Scene {
       awake = between(0, awake + (sky.ending ? -time / 5 : time), 1); // everything slows down before it stops
       age += time * awake;
       grow *= Math.exp(-2.4 * time);
-      turned += grow * time * 1.6;
       // Not while the page is being moved, that comes first, and not when nobody sees it.
       drawn += time;
       if (drawn > 0.03 && Math.abs(sky.lift) < 0.3 && window.scrollY < SUN) {
@@ -267,7 +246,7 @@ export default function summer(sky: Sky): Scene {
     },
     pressed(x, y, clientX, clientY) {
       if (!sky.small && Math.hypot(x - ball.x, y - ball.y) < 40) kick(Math.sign(ball.x - x) || 1, 200);
-      else if (sky.corner && Math.hypot(clientX - innerWidth + 22, clientY + window.scrollY - 8) < 95) grow = 1;
+      else if (sky.corner && Math.hypot(clientX - innerWidth, clientY + window.scrollY) < 110) grow = 1;
       else sky.burst(motes, x, y, 140, 90);
     },
     scrolled(top) {
