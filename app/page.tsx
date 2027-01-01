@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { readRoom } from "@/lib/phone";
 import SnowText, { SnowLedge } from "@/app/snow/SnowText";
-import WelcomeSnow from "@/app/snow/WelcomeSnow";
+import WelcomeWeather from "@/app/weather/WelcomeWeather";
 import Logo from "./favicon.png";
 
 // For guests who open the app without the QR in their room.
@@ -52,7 +52,7 @@ export default function Home() {
           Next
         </button>
       </form>
-      <WelcomeSnow />
+      <WelcomeWeather />
     </div>
   );
 }

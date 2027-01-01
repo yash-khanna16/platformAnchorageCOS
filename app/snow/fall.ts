@@ -24,10 +24,10 @@ const windowIsOpen = (place: HTMLElement) =>
     (one) => !one.contains(place) && one.getClientRects().length > 0 && getComputedStyle(one).visibility === "visible"
   );
 
-type Look = { flake: string; crystal: string; top: string; bottom: string; edge: string; cap: { top: string; bottom: string; edge: string } };
+type Look = { flake: string; crystal: string; top: string; bottom: string; shade: string; edge: string; cap: { top: string; bottom: string; edge: string } };
 const LOOKS: Record<"light" | "dark", Look> = {
-  light: { flake: "150, 184, 220", crystal: "128, 166, 208", top: "#e6f0fa", bottom: "#c9def2", edge: "rgba(132, 170, 208, 0.7)", cap: { top: "#d9e8f7", bottom: "#a9c9e8", edge: "rgba(108, 152, 198, 0.85)" } },
-  dark: { flake: "226, 238, 250", crystal: "214, 230, 248", top: "#e4edf7", bottom: "#a3b6cb", edge: "rgba(255, 255, 255, 0.5)", cap: { top: "#a9cdf2", bottom: "#5f92c8", edge: "rgba(150, 196, 240, 0.7)" } },
+  light: { flake: "164, 192, 224", crystal: "136, 168, 206", top: "#fbfdff", bottom: "#d6e4f3", shade: "rgba(176, 203, 232, 0.5)", edge: "rgba(140, 172, 208, 0.62)", cap: { top: "#f4f9fe", bottom: "#c3d8ee", edge: "rgba(132, 166, 204, 0.6)" } },
+  dark: { flake: "226, 238, 250", crystal: "214, 230, 248", top: "#f3f7fc", bottom: "#aebfd3", shade: "rgba(132, 156, 186, 0.45)", edge: "rgba(255, 255, 255, 0.35)", cap: { top: "#eaf2fb", bottom: "#a8c0dc", edge: "rgba(214, 230, 248, 0.4)" } },
 };
 const lookNow = () => LOOKS[document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"];
 const between = (low: number, value: number, high: number) => Math.min(Math.max(value, low), high);
@@ -84,7 +84,7 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
   let dot: HTMLCanvasElement, star: HTMLCanvasElement;
   const picture = (draw: (pen: CanvasRenderingContext2D) => void) => {
     const canvas = document.createElement("canvas");
-    const size = 16 * Math.ceil(Math.min(window.devicePixelRatio || 1, 2)); // close to how it is shown, so that it stays clear
+    const size = 24 * Math.ceil(Math.min(window.devicePixelRatio || 1, 2)); // close to how it is shown, so that it stays clear
     canvas.width = canvas.height = size;
     const pen = canvas.getContext("2d")!;
     pen.scale(size / 48, size / 48);
@@ -97,25 +97,31 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
     dot = picture((pen) => {
       const soft = pen.createRadialGradient(0, 0, 0, 0, 0, 23);
       soft.addColorStop(0, `rgba(${look.flake}, 1)`);
-      soft.addColorStop(0.55, `rgba(${look.flake}, 0.9)`);
+      soft.addColorStop(0.4, `rgba(${look.flake}, 0.88)`);
+      soft.addColorStop(0.72, `rgba(${look.flake}, 0.36)`);
       soft.addColorStop(1, `rgba(${look.flake}, 0)`);
       pen.fillStyle = soft;
       pen.fillRect(-24, -24, 48, 48);
     });
     star = picture((pen) => {
       pen.strokeStyle = `rgb(${look.crystal})`;
-      pen.lineWidth = 3.4;
       pen.lineCap = "round";
-      pen.beginPath();
       for (let arm = 0; arm < 6; arm++) {
-        pen.moveTo(0, 0);
+        pen.beginPath();
+        pen.lineWidth = 2;
+        pen.moveTo(0, -4);
         pen.lineTo(0, -21);
-        pen.moveTo(-6, -19);
-        pen.lineTo(0, -13);
-        pen.lineTo(6, -19);
+        pen.stroke();
+        pen.beginPath();
+        pen.lineWidth = 1.6;
+        for (const [at, long] of [[9, 4], [14, 5.5]]) {
+          pen.moveTo(-long * 0.85, -at - long);
+          pen.lineTo(0, -at);
+          pen.lineTo(long * 0.85, -at - long);
+        }
+        pen.stroke();
         pen.rotate(Math.PI / 3);
       }
-      pen.stroke();
     });
   }
 
@@ -169,7 +175,7 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
     aims = heights.slice();
     drops = new Float32Array(count);
     slide = null;
-    grain = (wide * highest * 0.74 * 0.85) / FULL_AFTER / (many() / (high / 66));
+    grain = (1.6 * wide * highest * 0.74 * 0.85) / FULL_AFTER / (many() / (high / 66));
     flakes.forEach((flake) => (flake.x %= wide));
     drawGround();
   }
@@ -177,14 +183,14 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
   // ---- Flakes
   function send(flake: Partial<Flake>, anywhere: boolean): Flake {
     const near = Math.random(); // near ones are larger, faster and clearer
-    const crystal = near > 0.82;
+    const crystal = near > 0.86;
     return Object.assign(flake, {
       x: Math.random() * wide,
       y: anywhere ? Math.random() * high * 0.9 : -12 - Math.random() * 40,
       vx: 0,
       vy: 0,
-      size: crystal ? 9 + near * 6 : 4 + near * 4,
-      speed: 44 + near * 46,
+      size: crystal ? 14 + near * 7 : 5 + near * 6,
+      speed: 28 + near * 30,
       alpha: 0.45 + near * 0.45,
       sway: 6 + Math.random() * 14,
       pace: 0.3 + Math.random() * 0.5,
@@ -318,6 +324,17 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
     fill.addColorStop(0, look.top);
     fill.addColorStop(1, look.bottom);
     pen.fillStyle = fill;
+    pen.fill();
+    // A soft shadow further down, so that it looks round.
+    pen.beginPath();
+    heights.forEach((one, at) => pen.lineTo(at * COLUMN, base + 1.5 - one * (0.5 + 0.14 * Math.sin(at / 6.5))));
+    pen.lineTo(wide + COLUMN, base);
+    pen.lineTo(0, base);
+    pen.closePath();
+    const deep = pen.createLinearGradient(0, base - highest * 0.6, 0, base);
+    deep.addColorStop(0, "rgba(255, 255, 255, 0)");
+    deep.addColorStop(1, look.shade);
+    pen.fillStyle = deep;
     pen.fill();
   }
 
@@ -523,7 +540,9 @@ export function letItSnow(place: HTMLElement, highest: number, apron: HTMLElemen
   const click = (event: PointerEvent) => event.pointerType === "mouse" && pressed(event.clientX, event.clientY);
   const finger = (event: TouchEvent) => event.touches[0] && moved(event.touches[0].clientX, event.touches[0].clientY);
   const touch = (event: TouchEvent) => event.touches[0] && pressed(event.touches[0].clientX, event.touches[0].clientY);
-  const scroll = () => {
+  // A row that slides by itself, such as the offers, is nobody using the page.
+  const scroll = ({ target }: Event) => {
+    if (target instanceof Element && target.clientHeight < window.innerHeight * 0.5) return;
     scrolled += between(-60, window.scrollY - scrollAt, 60);
     scrollAt = window.scrollY;
     used();

@@ -1,18 +1,19 @@
 "use client";
 import { usePathname } from "next/navigation";
 import React from "react";
-import Snow from "../snow/Snow";
+import { seasonOf } from "../weather/seasons";
+import Weather from "../weather/Weather";
 import { useShared } from "./OrderingProvider";
 
-// Staff switch it on and off on their Ordering page. It piles up on the tabs and slides off over them, behind
+// Staff choose it on their Ordering page. It lies on the tabs, and snow slides off over them, behind
 // the cart button, and never in the cart, where a guest reads the total.
-export default function GuestSnow() {
+export default function GuestWeather() {
   const { menu } = useShared();
   const path = usePathname();
   const shown = path === "/cart" ? "hidden" : "";
   return (
-    <Snow
-      on={menu?.snow === true}
+    <Weather
+      season={seasonOf(menu)}
       page={path}
       highest={26}
       layer={`z-[31] ${shown}`}

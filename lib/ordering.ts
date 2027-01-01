@@ -51,7 +51,8 @@ export type Menu = {
   services?: Services;
   offers: MenuOffer[];
   buffets: Buffet[];
-  snow?: boolean; // the festive look, a switch of the staff
+  snow?: boolean; // all that servers from before January 2027 say about the weather
+  weather?: string | null; // the look of the season, chosen by the staff
 };
 
 export type Cart = {
