@@ -1,3 +1,4 @@
+import { CheckCircle } from "@mui/icons-material";
 import React, { useEffect, useRef, useState } from "react";
 import { Button, Failure } from "../(navbar)/parts";
 import { ask, Person, Refused } from "@/lib/ordering";
@@ -20,6 +21,16 @@ const Part = ({ title, children }: { title: string; children: React.ReactNode })
     <h3 className="text-base font-bold leading-[22px]">{title}</h3>
     {children}
   </section>
+);
+
+const Known = ({ what, children, more }: { what: string; children: React.ReactNode; more: React.ReactNode }) => (
+  <div className="flex min-h-[62px] items-center gap-2 rounded-2xl border border-gray-300 py-2 pl-4 pr-1.5">
+    <div className="min-w-0 flex-1">
+      <div className="text-[13px] leading-[18px] text-gray-600">{what}</div>
+      <div className="break-words text-base font-semibold leading-[22px]">{children}</div>
+    </div>
+    {more}
+  </div>
 );
 
 type Props = {
@@ -60,7 +71,7 @@ export default function IdStep({ own, room, person, entered, onChange, onGone, o
   const wholeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const badEmail = left && email !== "" && !wholeEmail;
   const sides = Object.entries(kind ? KINDS[kind].photos : {}) as [Side, string][];
-  const ready = kind !== null && (email ? wholeEmail : person.email !== null) && sides.every(([side]) => photos[side]);
+  const ready = (person.done || kind !== null) && (email ? wholeEmail : person.email !== null) && sides.every(([side]) => photos[side]);
 
   async function send(side: Side, file: File) {
     const turn = ++turns.current[side];
@@ -144,40 +155,45 @@ export default function IdStep({ own, room, person, entered, onChange, onGone, o
           {badEmail && <div className="mt-2"><Problem>Enter the whole email address.</Problem></div>}
         </div>
       ) : (
-        <div className="flex min-h-[62px] items-center gap-2 rounded-2xl border border-gray-300 py-2 pl-4 pr-1.5">
-          <div className="min-w-0 flex-1">
-            <div className="text-[13px] leading-[18px] text-gray-600">Your email</div>
-            <div className="break-words text-base font-semibold leading-[22px]">{person.email}</div>
-          </div>
-          <button type="button" aria-label="Change your email" onClick={() => setTyping(true)} className="h-11 px-2.5 text-[15px] font-bold text-red-700">
-            Change
-          </button>
-        </div>
+        <Known
+          what="Your email"
+          more={
+            <button type="button" aria-label="Change your email" onClick={() => setTyping(true)} className="h-11 px-2.5 text-[15px] font-bold text-red-700">
+              Change
+            </button>
+          }
+        >
+          {person.email}
+        </Known>
       )}
 
-      <Part title="Which ID do you have with you?">
-        <div className="grid grid-cols-2 gap-2">
-          {Object.keys(KINDS).map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={name === kind}
-              onClick={() => {
-                if (name === kind) return;
-                forgetTheRest();
-                setShots({});
-                setProblem("");
-                onChange((now) => ({ ...now, kind: name, photos: {} }));
-              }}
-              className={`h-[46px] rounded-full border px-2 text-[15px] font-semibold ${
-                name === kind ? "border-red-600 bg-red-50 text-red-700" : "border-gray-300 bg-white text-gray-600"
-              }`}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      </Part>
+      {person.done ? (
+        <Known what="Your ID" more={<CheckCircle sx={{ fontSize: 26 }} className="mr-2.5 text-green-700" />}>Received</Known>
+      ) : (
+        <Part title="Which ID do you have with you?">
+          <div className="grid grid-cols-2 gap-2">
+            {Object.keys(KINDS).map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={name === kind}
+                onClick={() => {
+                  if (name === kind) return;
+                  forgetTheRest();
+                  setShots({});
+                  setProblem("");
+                  onChange((now) => ({ ...now, kind: name, photos: {} }));
+                }}
+                className={`h-[46px] rounded-full border px-2 text-[15px] font-semibold ${
+                  name === kind ? "border-red-600 bg-red-50 text-red-700" : "border-gray-300 bg-white text-gray-600"
+                }`}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </Part>
+      )}
 
       {kind && (
         <Part title={KINDS[kind].ask}>

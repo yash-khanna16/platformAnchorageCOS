@@ -2,9 +2,9 @@
 // What the code at the front desk and at the buffet opens, on every phone. First the room number, and
 // the people in that room decide what comes next.
 //
-// Check-in has three steps: the room, the name, then the email and photos of an ID. On the guest's
-// own phone the menu opens by itself afterwards. On the front desk's phone the first step is back,
-// ready for the next guest.
+// Check-in has three steps: the room, the name, then the email and photos of an ID. Whoever sent the
+// photos on the way has nothing left to do there but to finish. On the guest's own phone the menu opens
+// by itself afterwards. On the front desk's phone the first step is back, ready for the next guest.
 //
 // During a meal a guest's own phone offers the meal as well: the name, then a green page to show at
 // the counter. The front desk's phone does so when nobody in the room has to check in any more. A
@@ -184,7 +184,8 @@ export default function CheckIn({ caretaker, meals: atFirst }: Props) {
 
     forgetGuest({ cart: !alone });
     countCheckIn(room);
-    track.checkedIn();
+    if (person?.done) track.arrived();
+    else track.checkedIn();
     if (!isFrontDesk() && !isForManyRooms()) {
       writeTab("checked-in", room); // for the green line above the menu
       return openMenu();

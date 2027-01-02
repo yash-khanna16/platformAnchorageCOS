@@ -127,8 +127,9 @@ export type Stay = {
   cars: { at: number; from: string; to: string }[];
 };
 
-// Somebody who can check in to a room now. The email is partly hidden, or null if there is none.
-export type Person = { id: string; name: string; rank: string; email: string | null };
+// Somebody who can check in to a room now. The email is partly hidden, or null if there is none. `done`
+// means that the ID came on the way.
+export type Person = { id: string; name: string; rank: string; email: string | null; done?: boolean };
 
 export type Refused = { ok: false; reason: string; [more: string]: any };
 

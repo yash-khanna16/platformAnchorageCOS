@@ -90,6 +90,7 @@ export const track = {
   checkInStep: (step: "room" | "name" | "photo") => send(`check_in_${step}`),
   checkInFailed: (reason: string) => send("check_in_failed", () => ({ reason })),
   checkedIn: () => send("check_in"),
+  arrived: () => send("check_in_arrived"), // checked in on the way, which was counted then
 
   // The same at the buffet. `meal` is "dinner", for example.
   mealMarked: (meal: string) => send("meal_marked", () => ({ meal })),
