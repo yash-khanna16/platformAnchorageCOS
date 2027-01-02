@@ -23,12 +23,6 @@ import NameStep from "./NameStep";
 import { Steps } from "./parts";
 import RoomStep from "./RoomStep";
 
-// A check-in page that somebody opened before this version goes on with the old steps until it is
-// loaded again. It needs these, and app/api/checkin-photo. All of it can go after some days, together
-// with the server's checkinGuest and fetchCheckInByBoom.
-import "../actions/api";
-import "../actions/uploadDocument";
-
 export type Side = "front" | "back";
 export type Entered = {
   email: string; // what the guest typed, not the one we know
